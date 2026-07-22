@@ -63,7 +63,6 @@ def main(cfg: DictConfig) -> None:
     if cfg.ckpt_path is None:
         ckpt_path = os.path.join(
             cfg.out_dir,
-            "checkpoints",
             f"checkpoint-{cfg.ckpt_steps}steps.pkl",
         )
     else:
