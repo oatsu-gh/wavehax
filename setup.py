@@ -24,6 +24,9 @@ requirements = {
         "torchaudio>=0.8.1",
         "torchprofile",
         "transformers",
+        "tensorboardX",
+        "scikit-learn",
+        "joblib",
     ],
     "setup": [
         "numpy",
