@@ -3,17 +3,15 @@
 
 """Normalization modules."""
 
-from typing import Optional, Tuple
-
 import torch
 import torch.nn as nn
 from torch import Tensor
 
 
 class NormLayer(nn.Module):
-    def __init__(
-        self, channels: int, eps: float | None = 1e-6, affine: bool | None = True
-    ) -> None:
+    """Base normalization layer with optional affine transform."""
+
+    def __init__(self, channels: int, eps: float = 1e-6, affine: bool = True) -> None:
         """Initialize the NormLayer module.
 
         Args:
@@ -34,7 +32,7 @@ class NormLayer(nn.Module):
     def normalize(
         self,
         x: Tensor,
-        dim: int,
+        dim: int | list[int],
         mean: Tensor | None = None,
         var: Tensor | None = None,
     ) -> tuple[Tensor, Tensor, Tensor]:
@@ -72,17 +70,20 @@ class NormLayer(nn.Module):
 
 
 class LayerNorm1d(NormLayer):
+    """1D layer normalization."""
+
     def __init__(
         self,
         channels: int,
         framewise: bool = False,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
     ) -> None:
         """Initialize the LayerNorm1d module.
 
         Args:
             channels (int): Number of input features.
+            framewise (bool, optional): If True, normalization is performed independently for each time frame.
             eps (float, optional): A small constant added to the denominator for numerical stability (default: 1e-6).
             affine (bool, optional): If True, this module has learnable affine parameters (default: True).
 
@@ -108,13 +109,19 @@ class LayerNorm1d(NormLayer):
 
 
 class BatchNorm1d(NormLayer):
+    """1D batch normalization."""
+
+    num_batches_tracked: Tensor
+    running_mean: Tensor
+    running_var: Tensor
+
     def __init__(
         self,
         channels: int,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
         momentum: float | None = 0.1,
-        track_running_stats: bool | None = True,
+        track_running_stats: bool = True,
     ) -> None:
         """Initialize the BatchNorm1d module.
 
@@ -182,12 +189,14 @@ class BatchNorm1d(NormLayer):
 
 
 class LayerNorm2d(NormLayer):
+    """2D layer normalization."""
+
     def __init__(
         self,
         channels: int,
         framewise: bool = False,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
     ) -> None:
         """Initialize the LayerNorm2d module.
 
@@ -219,13 +228,15 @@ class LayerNorm2d(NormLayer):
 
 
 class BatchNorm2d(BatchNorm1d):
+    """2D batch normalization."""
+
     def __init__(
         self,
         channels: int,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
         momentum: float | None = 0.1,
-        track_running_stats: bool | None = True,
+        track_running_stats: bool = True,
     ) -> None:
         """Initialize the BatchNorm2d module.
 

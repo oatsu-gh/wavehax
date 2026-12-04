@@ -9,18 +9,14 @@ such as complex convolutions and initialization methods for complex weights.
 
 import math
 from logging import getLogger
-from typing import Optional, Tuple, Type, Union
+from typing import Literal
 
-import numpy as np
 import torch
 import torch.nn as nn
 from torch import Tensor
 
 # A logger for this file
 logger = getLogger(__name__)
-
-# Define a class derived from nn.Module
-ModuleType = type[nn.Module]
 
 
 def complex_weight_init(weight: Tensor) -> Tensor:
@@ -42,10 +38,8 @@ def complex_weight_init(weight: Tensor) -> Tensor:
     weight_shape = weight.size()
     nin, nout = weight_shape[:2]
 
-    if len(weight_shape) > 2:
-        bsz = np.prod(weight_shape[2:])
-    else:
-        bsz = 1  # for linear layer
+    # bsz = 1 for linear layer
+    bsz = math.prod(weight_shape[2:]) if len(weight_shape) > 2 else 1
 
     # Create two real-valued matrices for real and imaginary components
     real = torch.rand(bsz, nout, nin)
@@ -55,7 +49,7 @@ def complex_weight_init(weight: Tensor) -> Tensor:
     weight_new = torch.complex(real, imag)
 
     # Apply Singular Value Decomposition (SVD)
-    u, s, vh = torch.linalg.svd(weight_new, full_matrices=False)
+    u, _, vh = torch.linalg.svd(weight_new, full_matrices=False)
 
     # Replace the singular values with an identity matrix to create orthogonal components
     diag_matrix = torch.eye(min(nin, nout), dtype=torch.cfloat, device=weight.device)
@@ -69,7 +63,7 @@ def complex_weight_init(weight: Tensor) -> Tensor:
 
 
 def complex_conv(
-    real: Tensor, imag: Tensor, fn_real: ModuleType, fn_imag: ModuleType
+    real: Tensor, imag: Tensor, fn_real: nn.Module, fn_imag: nn.Module
 ) -> tuple[Tensor, Tensor]:
     """Perform complex convolution by combining the real and imaginary components.
 
@@ -80,8 +74,8 @@ def complex_conv(
     Args:
         real (Tensor): Real part of the input tensor.
         imag (Tensor): Imaginary part of the input tensor.
-        fn_real (ModuleType): Convolutional layer for the real component.
-        fn_imag (ModuleType): Convolutional layer for the imaginary component.
+        fn_real (nn.Module): Convolutional layer for the real component.
+        fn_imag (nn.Module): Convolutional layer for the imaginary component.
 
     Returns:
         Tuple[Tensor, Tensor]: The real and imaginary parts of the output after the complex convolution.
@@ -104,12 +98,12 @@ class ComplexConv1d(nn.Module):
         in_channels: int,
         out_channels: int,
         kernel_size: int,
-        stride: int | None = 1,
-        padding: int | None = 0,
-        dilation: int | None = 1,
-        groups: int | None = 1,
-        bias: bool | None = True,
-        padding_mode: str | None = 'reflect',
+        stride: int = 1,
+        padding: int = 0,
+        dilation: int = 1,
+        groups: int = 1,
+        bias: bool = True,
+        padding_mode: Literal['zeros', 'reflect', 'replicate', 'circular'] = 'reflect',
     ) -> None:
         """Initialize the ComplexConv1d module.
 
@@ -183,12 +177,12 @@ class ComplexConv2d(nn.Module):
         in_channels: int,
         out_channels: int,
         kernel_size: int | tuple[int, int],
-        stride: int | tuple[int, int] | None = 1,
-        padding: int | tuple[int, int] | None = 0,
-        dilation: int | tuple[int, int] | None = 1,
-        groups: int | None = 1,
-        bias: bool | None = True,
-        padding_mode: str | None = 'reflect',
+        stride: int | tuple[int, int] = 1,
+        padding: int | tuple[int, int] = 0,
+        dilation: int | tuple[int, int] = 1,
+        groups: int = 1,
+        bias: bool = True,
+        padding_mode: Literal['zeros', 'reflect', 'replicate', 'circular'] = 'reflect',
     ) -> None:
         """Initialize the ComplexConv2d module.
 
@@ -259,18 +253,18 @@ class ComplexActivation(nn.Module):
     applied independently to the real and imaginary parts of complex inputs.
     """
 
-    def __init__(self, activation: ModuleType) -> None:
+    def __init__(self, activation: nn.Module) -> None:
         """Initialize the ComplexActivation module.
 
         Args:
-            activation (ModuleType): The activation function to apply to the real and imaginary parts of the complex tensor.
+            activation (nn.Module): The activation function to apply to the real and imaginary parts of the complex tensor.
 
         """
         super().__init__()
         self.activation = activation
 
     def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
-        """Applies the activation function to the real and imaginary parts of the input complex tensor.
+        """Apply the activation function to the real and imaginary parts of the input complex tensor.
 
         Args:
             real (Tensor): The real part of the complex tensor. Can be of any shape.
@@ -295,9 +289,7 @@ class ComplexNormLayer(nn.Module):
 
     """
 
-    def __init__(
-        self, channels: int, eps: float | None = 1e-6, affine: bool | None = True
-    ) -> None:
+    def __init__(self, channels: int, eps: float = 1e-6, affine: bool = True) -> None:
         """Initialize the ComplexNormLayer module.
 
         Args:
@@ -322,7 +314,7 @@ class ComplexNormLayer(nn.Module):
         self,
         real: Tensor,
         imag: Tensor,
-        dim: int,
+        dim: int | list[int],
         mean_r: Tensor | None = None,
         mean_i: Tensor | None = None,
         Vrr: Tensor | None = None,
@@ -353,7 +345,7 @@ class ComplexNormLayer(nn.Module):
 
         """
         # Calculate means along dimensions to be reduced
-        if mean_r is None:
+        if mean_r is None or mean_i is None:
             mean_r = real.mean(dim, keepdim=True)
             mean_i = imag.mean(dim, keepdim=True)
 
@@ -362,7 +354,7 @@ class ComplexNormLayer(nn.Module):
         imag = imag - mean_i
 
         # Calculate the covariance matrix
-        if Vrr is None:
+        if Vrr is None or Vii is None or Vri is None:
             Vrr = real.pow(2).mean(dim, keepdim=True) + self.eps
             Vii = imag.pow(2).mean(dim, keepdim=True) + self.eps
             Vri = (real * imag).mean(dim, keepdim=True) + self.eps
@@ -440,13 +432,20 @@ class ComplexBatchNorm1d(ComplexNormLayer):
 
     """
 
+    num_batches_tracked: Tensor
+    running_mean_r: Tensor
+    running_mean_i: Tensor
+    running_cov_rr: Tensor
+    running_cov_ii: Tensor
+    running_cov_ri: Tensor
+
     def __init__(
         self,
         channels: int,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
-        momentum: float | None = 0.1,
-        track_running_stats: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
+        momentum: float = 0.1,
+        track_running_stats: bool = True,
     ) -> None:
         """Initialize the ComplexBatchNorm1d module.
 
@@ -548,8 +547,8 @@ class ComplexLayerNorm1d(ComplexNormLayer):
         self,
         channels: int,
         framewise: bool = False,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
     ) -> None:
         """Initialize the ComplexLayerNorm1d module.
 
@@ -596,10 +595,10 @@ class ComplexBatchNorm2d(ComplexBatchNorm1d):
     def __init__(
         self,
         channels: int,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
-        momentum: float | None = 0.1,
-        track_running_stats: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
+        momentum: float = 0.1,
+        track_running_stats: bool = True,
     ) -> None:
         """Initialize the ComplexBatchNorm2d module.
 
@@ -645,8 +644,8 @@ class ComplexLayerNorm2d(ComplexNormLayer):
         self,
         channels: int,
         framewise: bool = False,
-        eps: float | None = 1e-6,
-        affine: bool | None = True,
+        eps: float = 1e-6,
+        affine: bool = True,
     ) -> None:
         """Initialize the ComplexLayerNorm2d module.
 

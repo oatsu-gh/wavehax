@@ -1,18 +1,17 @@
-from typing import Tuple
+"""PCHIP upsampler for F0 contours implemented in PyTorch."""
 
-import numpy as np
 import torch
 
 
 def round_half_to_even_np32(x: torch.Tensor) -> torch.Tensor:
     """Emulate np.round(x.astype(np.float32)) on GPU for non-negative x.
+
     Operates in float32 domain and returns float32.
     """
     flo = torch.floor(x)
     frac = x - flo
     lt = frac < 0.5
     gt = frac > 0.5
-    half_case = (~lt) & (~gt)
     flo_even = torch.remainder(flo, 2) == 0
     half_rounded = torch.where(flo_even, flo, flo + 1.0)
     return torch.where(lt, flo, torch.where(gt, flo + 1.0, half_rounded))
@@ -20,10 +19,15 @@ def round_half_to_even_np32(x: torch.Tensor) -> torch.Tensor:
 
 @torch.jit.script
 def _pchip_end_slopes(dx: torch.Tensor, delta: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    """dx: (B, N-1) or (N-1,)    positive step sizes
-    delta: (B, N-1) or (N-1,) slopes between points
-    returns endpoint derivatives (d0, dn) shape (B,) or scalars when input 1D.
-    SciPy Fritsch-Butland endpoint rules.
+    """Compute PCHIP endpoint slopes with the SciPy Fritsch-Butland rules.
+
+    Args:
+        dx: Positive step sizes, shape (B, N-1) or (N-1,).
+        delta: Slopes between points, shape (B, N-1) or (N-1,).
+
+    Returns:
+        Endpoint derivatives (d0, dn), shape (B,) or scalars when input is 1D.
+
     """
     h0 = dx[:, 0] if dx.dim() == 2 else dx[0]
     h1 = dx[:, 1] if dx.dim() == 2 else dx[1]
@@ -47,33 +51,47 @@ def _pchip_end_slopes(dx: torch.Tensor, delta: torch.Tensor) -> tuple[torch.Tens
 
 
 class PchipF0UpsamplerTorch(torch.nn.Module):
-    """Auto-switching PCHIP upsampler:
+    """Auto-switching PCHIP upsampler.
+
       - If B == 1 -> uses the single-sample fast path (minimal overhead).
       - If B > 1  -> uses a batched/padded path to improve throughput.
     Matches SciPy PchipInterpolator semantics (voiced-only spline, Fritsch-Butland endpoints,
     NumPy round-half-to-even mapping for unvoiced masking). Uses float64 internally.
     """
 
-    def __init__(self, scale_factor: int):
+    def __init__(self, scale_factor: int) -> None:
+        """Initialize the upsampler.
+
+        Args:
+            scale_factor: Upsampling factor (>= 1).
+
+        """
         super().__init__()
         if scale_factor < 1:
             raise ValueError('scale_factor must be >= 1')
         self.scale_factor = scale_factor
 
     def forward(self, f0: torch.Tensor) -> torch.Tensor:
+        """Upsample F0 contours.
+
+        Args:
+            f0: F0 tensor of shape (B, 1, T).
+
+        Returns:
+            Upsampled F0 tensor of shape (B, 1, T * scale_factor).
+
+        """
         if f0.dim() != 3 or f0.size(1) != 1:
             raise ValueError(f'Expected (B,1,T), got {tuple(f0.shape)}')
-        B, _, T = f0.shape
+        B = f0.shape[0]
         if B == 1:
             return self._forward_single(f0)
         else:
             return self._forward_batched(f0)
 
     def _forward_single(self, f0: torch.Tensor) -> torch.Tensor:
-        """Fast path for B==1. This mirrors the exact SciPy-matching single-sample version
-        you already validated.
-        """
-        B, _, T = f0.shape
+        """Run the fast path for B==1, mirroring the SciPy-matching single-sample version."""
+        T = f0.shape[2]
         device = f0.device
         up_len = T * self.scale_factor
 
@@ -145,7 +163,8 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
         return up_y32.unsqueeze(0).unsqueeze(0)
 
     def _forward_batched(self, f0: torch.Tensor) -> torch.Tensor:
-        """Batched path for B > 1.
+        """Run the batched path for B > 1.
+
         Strategy:
          - pack voiced x,y per batch into padded tensors of shape (B, maxNv)
          - compute derivatives per batch (vectorized where possible)

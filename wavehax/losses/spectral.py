@@ -1,7 +1,5 @@
 """Spectral loss modules."""
 
-from typing import Optional
-
 import torch.nn as nn
 import torch.nn.functional as F
 from torch import Tensor
@@ -18,8 +16,8 @@ class MelSpectralLoss(nn.Module):
         hop_length: int,
         n_fft: int,
         n_mels: int,
-        window: str | None = 'hann_window',
-        fmin: float | None = 0,
+        window: str = 'hann_window',
+        fmin: float = 0,
         fmax: float | None = None,
     ) -> None:
         """Initialize the MelSpectralLoss module.

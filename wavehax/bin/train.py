@@ -16,7 +16,6 @@ import os
 import sys
 from collections import defaultdict
 from logging import getLogger
-from typing import Dict, List, Tuple
 
 import hydra
 import librosa.display
@@ -46,15 +45,15 @@ class Trainer:
 
     def __init__(
         self,
-        cfg,
-        steps,
-        epochs,
-        data_loader,
-        model,
-        criterion,
-        optimizer,
-        scheduler,
-        device=torch.device('cpu'),
+        cfg: DictConfig,
+        steps: int,
+        epochs: int,
+        data_loader: dict,
+        model: dict,
+        criterion: dict,
+        optimizer: dict,
+        scheduler: dict,
+        device: torch.device | None = None,
     ) -> None:
         """Initialize Trainer.
 
@@ -78,7 +77,7 @@ class Trainer:
         self.criterion = criterion
         self.optimizer = optimizer
         self.scheduler = scheduler
-        self.device = device
+        self.device = device if device is not None else torch.device('cpu')
         self.finish_train = False
         self.writer = SummaryWriter(cfg.out_dir)
         self.total_train_loss = defaultdict(float)
@@ -161,8 +160,7 @@ class Trainer:
 
         """
         # Parse batch
-        batch = [x.to(self.device) if x is not None else x for x in batch]
-        y, cond, f0 = batch
+        y, cond, f0 = (x.to(self.device) if x is not None else x for x in batch)
 
         # Perform forward propagation
         y_, _ = self.model['generator'](cond, f0)
@@ -232,7 +230,7 @@ class Trainer:
 
     def _train_epoch(self) -> None:
         """Train the model for one complete epoch."""
-        for train_steps_per_epoch, batch in enumerate(self.data_loader['train'], 1):
+        for train_steps_per_epoch, batch in enumerate(self.data_loader['train'], 1):  # noqa: B007  # used after the loop
             # Train one step
             self._train_step(batch)
 
@@ -262,11 +260,10 @@ class Trainer:
 
         """
         # Parse batch
-        batch = [x.to(self.device) if x is not None else x for x in batch]
-        y, c, f0 = batch
+        y, c, f0 = (x.to(self.device) if x is not None else x for x in batch)
 
         # Perform forward propagation
-        y_, p = self.model['generator'](c, f0)
+        y_, _ = self.model['generator'](c, f0)
 
         # Calculate mel spectral loss
         mel_loss = self.criterion['mel'](y_, y)
@@ -302,7 +299,7 @@ class Trainer:
         """Evaluate model one epoch."""
         logger.info(f'(Steps: {self.steps}) Start evaluation.')
         # Change to evaluation mode
-        for key in self.model.keys():
+        for key in self.model:
             self.model[key].eval()
 
         # Calculate losses for each batch
@@ -321,7 +318,7 @@ class Trainer:
         )
 
         # Calculate the averaged losses
-        for key in self.total_eval_loss.keys():
+        for key in self.total_eval_loss:
             self.total_eval_loss[key] /= eval_steps_per_epoch
             logger.info(f'(Steps: {self.steps}) {key} = {self.total_eval_loss[key]:.4f}.')
 
@@ -332,7 +329,7 @@ class Trainer:
         self.total_eval_loss = defaultdict(float)
 
         # Restore training mode
-        for key in self.model.keys():
+        for key in self.model:
             self.model[key].train()
 
     @torch.no_grad()
@@ -350,8 +347,7 @@ class Trainer:
         import matplotlib.pyplot as plt
 
         # Use only the first sample in the batch
-        batch = [x[:1].to(self.device) if x is not None else x for x in batch]
-        y, c, f0 = batch
+        y, c, f0 = (x[:1].to(self.device) if x is not None else x for x in batch)
 
         # Perform forward propagation
         y_, p = self.model['generator'](c, f0)
@@ -490,7 +486,7 @@ class Trainer:
     def _check_log_interval(self) -> None:
         """Check if it's time to log training metrics."""
         if self.steps % self.cfg.train.log_interval_steps == 0:
-            for key in self.total_train_loss.keys():
+            for key in self.total_train_loss:
                 self.total_train_loss[key] /= self.cfg.train.log_interval_steps
                 logger.info(f'(Steps: {self.steps}) {key} = {self.total_train_loss[key]:.4f}.')
             self._write_to_tensorboard(self.total_train_loss)
@@ -525,14 +521,14 @@ class Collater:
         self.batch_max_length = batch_max_length
         self.batch_max_frames = batch_max_length // hop_length
 
-    def __call__(self, batch: list) -> tuple[Tensor, Tensor, Tensor]:
+    def __call__(self, batch: list) -> tuple[Tensor, Tensor, Tensor | None]:
         """Convert a list of audio-feature pairs into batched tensors.
 
         Args:
             batch (List): List of tuples containing audio, features, and F0 sequences.
 
         Returns:
-            Tuple[Tensor, Tensor, Tensor]: Batched tensors for audio, features, and F0.
+            Tuple[Tensor, Tensor, Tensor | None]: Batched tensors for audio, features, and F0.
 
         """
         audio_batch, cond_batch, f0_batch = [], [], []
@@ -548,7 +544,7 @@ class Collater:
                     f0 = f0[start_frame : start_frame + self.batch_max_frames]
                 self._check_length(audio, cond, f0)
             else:
-                logger.warn(f'Removed short sample from batch (length={len(cond)}).')
+                logger.warning(f'Removed short sample from batch (length={len(cond)}).')
                 continue
             audio_batch += [audio.reshape(1, -1)]
             cond_batch += [cond.T]

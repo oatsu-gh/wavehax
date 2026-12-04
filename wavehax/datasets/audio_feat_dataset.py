@@ -12,7 +12,7 @@ References:
 
 from logging import getLogger
 from multiprocessing import Manager
-from typing import Any, List, Optional
+from typing import Any
 
 import numpy as np
 from hydra.utils import to_absolute_path
@@ -42,7 +42,7 @@ class AudioFeatDataset(Dataset):
         feat_list: str,
         feat_names: list[str],
         use_continuous_f0: bool,
-        scaler: StandardScaler,
+        scaler: dict[str, StandardScaler],
         audio_length_threshold: int | None = None,
         feat_length_threshold: int | None = None,
         return_filename: bool | None = False,
@@ -57,7 +57,7 @@ class AudioFeatDataset(Dataset):
             feat_list (str): Filepath to a list of feature files.
             feat_names (List[str]): Names of auxiliary features to load.
             use_continuous_f0 (bool): Whether to use continuous F0 values.
-            scaler (StandardScaler): A fitted scaler for feature normalization.
+            scaler (Dict[str, StandardScaler]): A fitted scaler for feature normalization.
             audio_length_threshold (int, optional): Minimum audio length to include in the dataset (default: None).
             feat_length_threshold (int, optional): Minimum feature length to include in the dataset (default: None).
             return_filename (bool, optional): Whether to return filenames with the data (default: False).
@@ -75,31 +75,33 @@ class AudioFeatDataset(Dataset):
                 read_audio(to_absolute_path(f), sample_rate).shape[0] for f in audio_files
             ]
             idxs = [
-                idx
-                for idx in range(len(audio_files))
-                if audio_lengths[idx] > audio_length_threshold
+                index
+                for index in range(len(audio_files))
+                if audio_lengths[index] > audio_length_threshold
             ]
             if len(audio_files) != len(idxs):
                 logger.warning(
                     f'Some files are filtered by audio length threshold '
                     f'({len(audio_files)} -> {len(idxs)}).'
                 )
-            audio_files = [audio_files[idx] for idx in idxs]
-            feat_files = [feat_files[idx] for idx in idxs]
+            audio_files = [audio_files[index] for index in idxs]
+            feat_files = [feat_files[index] for index in idxs]
         if feat_length_threshold is not None:
             f0_lengths = [
                 read_hdf5(to_absolute_path(f), feat_names[0]).shape[0] for f in feat_files
             ]
             idxs = [
-                idx for idx in range(len(feat_files)) if f0_lengths[idx] > feat_length_threshold
+                index
+                for index in range(len(feat_files))
+                if f0_lengths[index] > feat_length_threshold
             ]
             if len(feat_files) != len(idxs):
                 logger.warning(
                     f'Some files are filtered by mel length threshold '
                     f'({len(feat_files)} -> {len(idxs)}).'
                 )
-            audio_files = [audio_files[idx] for idx in idxs]
-            feat_files = [feat_files[idx] for idx in idxs]
+            audio_files = [audio_files[index] for index in idxs]
+            feat_files = [feat_files[index] for index in idxs]
 
         # Check the number of files
         assert len(audio_files) != 0, f'${audio_list} is empty.'
@@ -123,40 +125,40 @@ class AudioFeatDataset(Dataset):
             self.caches = self.manager.list()
             self.caches += [() for _ in range(len(audio_files))]
 
-    def __getitem__(self, idx: int) -> list[Any]:
+    def __getitem__(self, index: int) -> list[Any]:
         """Get the specified index data.
 
         Args:
-            idx (int): Index of the item.
+            index (int): Index of the item.
 
         Returns:
             list: [filename (optional), audio waveform, auxiliary features, F0 sequence]
 
         """
-        if self.allow_cache and len(self.caches[idx]) != 0:
-            return self.caches[idx]
+        if self.allow_cache and len(self.caches[index]) != 0:
+            return self.caches[index]
 
         # Load audio waveform
-        audio = read_audio(to_absolute_path(self.audio_files[idx]), self.sample_rate)
+        audio = read_audio(to_absolute_path(self.audio_files[index]), self.sample_rate)
 
         # Get auxiliary features
         feats = []
         for feat_name in self.feat_names:
-            feat = read_hdf5(to_absolute_path(self.feat_files[idx]), feat_name)
+            feat = read_hdf5(to_absolute_path(self.feat_files[index]), feat_name)
             feat = self.scaler[feat_name].transform(feat)
             feats += [feat]
         feat = np.concatenate(feats, axis=1)
 
         # Get f0 sequence
-        f0 = read_hdf5(to_absolute_path(self.feat_files[idx]), self.f0_type)
+        f0 = read_hdf5(to_absolute_path(self.feat_files[index]), self.f0_type)
         feat, f0 = validate_length([feat, f0])
 
         items = [audio, feat, f0]
         if self.return_filename:
-            items = [self.feat_files[idx]] + items
+            items = [self.feat_files[index], *items]
 
         if self.allow_cache:
-            self.caches[idx] = items
+            self.caches[index] = items
 
         return items
 
@@ -180,7 +182,7 @@ class FeatDataset(Dataset):
         feat_list: str,
         feat_names: list[str],
         use_continuous_f0: bool,
-        scaler: StandardScaler,
+        scaler: dict[str, StandardScaler],
         f0_factor: float | None = 1.0,
         return_filename: bool | None = False,
     ) -> None:
@@ -192,7 +194,7 @@ class FeatDataset(Dataset):
             feat_list (str): Filepath to a list of feature files.
             feat_names (List[str]): Names of auxiliary features to load.
             use_continuous_f0 (bool): Whether to use continuous F0 values.
-            scaler (StandardScaler): A fitted scaler for feature normalization.
+            scaler (Dict[str, StandardScaler]): A fitted scaler for feature normalization.
             f0_factor (float, optional): Scaling factor for the F0 values (default: [1.0]).
             return_filename (bool, optional): Whether to return filenames with the data (default: False).
 
@@ -206,11 +208,11 @@ class FeatDataset(Dataset):
         self.f0_factor = f0_factor
         self.return_filename = return_filename
 
-    def __getitem__(self, idx: int) -> list[Any]:
+    def __getitem__(self, index: int) -> list[Any]:
         """Get the specified index data.
 
         Args:
-            idx (int): Index of the item.
+            index (int): Index of the item.
 
         Returns:
             list: [filename (optional), auxiliary features, F0 sequence]
@@ -219,7 +221,7 @@ class FeatDataset(Dataset):
         # Get auxiliary features
         feats = []
         for feat_name in self.feat_names:
-            feat = read_hdf5(to_absolute_path(self.feat_files[idx]), feat_name)
+            feat = read_hdf5(to_absolute_path(self.feat_files[index]), feat_name)
             if feat_name in ['f0', 'cf0']:
                 feat *= self.f0_factor
             feat = self.scaler[feat_name].transform(feat)
@@ -227,13 +229,13 @@ class FeatDataset(Dataset):
         feat = np.concatenate(feats, axis=1)
 
         # Get F0 sequences
-        f0 = read_hdf5(to_absolute_path(self.feat_files[idx]), self.f0_type)
+        f0 = read_hdf5(to_absolute_path(self.feat_files[index]), self.f0_type)
         f0 = f0 * self.f0_factor
         feat, f0 = validate_length([feat, f0])
 
         items = [feat, f0]
         if self.return_filename:
-            items = [self.feat_files[idx]] + items
+            items = [self.feat_files[index], *items]
 
         return items
 

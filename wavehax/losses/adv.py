@@ -5,7 +5,7 @@ References:
 
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import cast
 
 import torch
 import torch.nn as nn
@@ -18,8 +18,8 @@ class AdversarialLoss(nn.Module):
 
     def __init__(
         self,
-        average_by_discriminators: bool | None = False,
-        loss_type: str | None = 'mse',
+        average_by_discriminators: bool = False,
+        loss_type: str = 'mse',
     ) -> None:
         """Initialize the AdversarialLoss module.
 
@@ -66,12 +66,12 @@ class AdversarialLoss(nn.Module):
             if self.average_by_discriminators:
                 adv_loss /= len(p_fakes)
 
-            return adv_loss
+            return cast('Tensor', adv_loss)
 
         # Discriminator adversarial loss
         else:
             fake_loss, real_loss = 0.0, 0.0
-            for p_fake, p_real in zip(p_fakes, p_reals):
+            for p_fake, p_real in zip(p_fakes, p_reals, strict=False):
                 fake_loss += self.fake_criterion(p_fake)
                 real_loss += self.real_criterion(p_real)
 
@@ -79,7 +79,7 @@ class AdversarialLoss(nn.Module):
                 fake_loss /= len(p_fakes)
                 real_loss /= len(p_reals)
 
-            return fake_loss, real_loss
+            return cast('Tensor', fake_loss), cast('Tensor', real_loss)
 
     def _mse_adv_loss(self, x: Tensor) -> Tensor:
         """Calculate MSE loss for generator."""
@@ -109,7 +109,7 @@ class AdversarialLoss(nn.Module):
 class FeatureMatchingLoss(nn.Module):
     """Module for feature matching loss in GANs, comparing latent features."""
 
-    def __init__(self, average_by_layers: bool | None = False) -> None:
+    def __init__(self, average_by_layers: bool = False) -> None:
         """Initialize the FeatureMatchingLoss module.
 
         Args:
@@ -133,10 +133,10 @@ class FeatureMatchingLoss(nn.Module):
         assert len(fmaps_fake) == len(fmaps_real)
 
         fm_loss = 0.0
-        for feat_fake, feat_real in zip(fmaps_fake, fmaps_real):
+        for feat_fake, feat_real in zip(fmaps_fake, fmaps_real, strict=False):
             fm_loss += F.l1_loss(feat_fake, feat_real.detach())
 
         if self.average_by_layers:
             fm_loss /= len(fmaps_fake)
 
-        return fm_loss
+        return cast('Tensor', fm_loss)

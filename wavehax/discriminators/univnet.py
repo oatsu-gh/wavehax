@@ -14,7 +14,6 @@ References:
 
 import copy
 from logging import getLogger
-from typing import Dict, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
@@ -40,7 +39,7 @@ class PeriodDiscriminator(nn.Module):
         channels: int,
         kernel_sizes: tuple[int, int],
         downsample_scales: list[int],
-        max_downsample_channels: int | None = 1024,
+        max_downsample_channels: int = 1024,
         use_weight_norm: bool | None = True,
         use_spectral_norm: bool | None = False,
     ) -> None:
@@ -176,6 +175,8 @@ class SpectralDiscriminator(nn.Module):
     This module extracts features from the input waveform by converting it into the frequency domain via STFT
     and applies convolutional layers for feature extraction.
     """
+
+    window: Tensor
 
     def __init__(
         self,

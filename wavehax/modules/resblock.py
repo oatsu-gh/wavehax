@@ -4,7 +4,6 @@
 """Residual block modules."""
 
 from logging import getLogger
-from typing import Tuple
 
 import torch
 import torch.nn as nn
@@ -35,11 +34,11 @@ class ConvNeXtBlock2d(nn.Module):
         self,
         channels: int,
         mult_channels: int,
-        kernel_size: int,
+        kernel_size: int | tuple[int, int],
         drop_prob: float = 0.0,
         use_layer_norm: bool = True,
         framewise_norm: bool = True,
-        layer_scale_init_value: float = None,
+        layer_scale_init_value: float | None = None,
     ) -> None:
         """Initialize the ConvNeXtBlock2d module.
 
@@ -115,11 +114,11 @@ class ComplexConvNeXtBlock2d(nn.Module):
         self,
         channels: int,
         mult_channels: int,
-        kernel_size: int,
+        kernel_size: int | tuple[int, int],
         drop_prob: float = 0.0,
         use_layer_norm: bool = True,
         framewise_norm: bool = True,
-        layer_scale_init_value: float = None,
+        layer_scale_init_value: float | None = None,
     ) -> None:
         """Initialize the ComplexConvNeXtBlock2d module.
 

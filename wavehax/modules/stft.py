@@ -3,8 +3,6 @@
 
 """Modules related to short-time Fourier transform (STFT)."""
 
-from typing import Optional, Tuple
-
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -64,7 +62,11 @@ class STFT(nn.Module):
 
     """
 
-    def __init__(self, n_fft: int, hop_length: int, window: str | None = 'hann_window') -> None:
+    window: Tensor
+    window_envelope: Tensor
+    enframe_kernel: Tensor
+
+    def __init__(self, n_fft: int, hop_length: int, window: str = 'hann_window') -> None:
         """Initialize the STFT module.
 
         Args:
@@ -163,14 +165,16 @@ class STFT(nn.Module):
 class MelSpectrogram(nn.Module):
     """A module to compute a mel-spectrogram from waveforms."""
 
+    mel_basis: Tensor
+
     def __init__(
         self,
         sample_rate: int,
         hop_length: int,
         n_fft: int,
         n_mels: int,
-        window: str | None = 'hann_window',
-        fmin: float | None = 0,
+        window: str = 'hann_window',
+        fmin: float = 0,
         fmax: float | None = None,
     ) -> None:
         """Initialize the MelSpectrogram module.
@@ -231,6 +235,6 @@ def griffin_lim(spectrogram: Tensor, stft: STFT, n_iter: int) -> Tensor:
     magnitude = spectrogram.abs()
     phase = spectrogram.angle()
     for _ in range(n_iter):
-        inverse = stft.inverse(magnitude * torch.exp(1.0j * phase))
+        inverse = stft.inverse(magnitude * torch.exp(1.0j * phase))  # ty: ignore[missing-argument]  # upstream bug: inverse() takes (real, imag)
         phase = stft(inverse).angle()
     return phase

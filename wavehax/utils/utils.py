@@ -11,7 +11,6 @@ References:
 import os
 import sys
 from logging import getLogger
-from typing import Any, Dict, List, Optional
 
 import h5py
 import numpy as np
@@ -23,14 +22,14 @@ from numpy import ndarray
 logger = getLogger(__name__)
 
 
-def dynamic_import(module_class: str) -> Any:
-    """Dynamically imports a Python class from a module using its full module path.
+def dynamic_import(module_class: str) -> type:
+    """Import a Python class dynamically from a module using its full module path.
 
     Args:
         module_class (str): Full module path in the format 'module.submodule.ClassName'.
 
     Returns:
-        Any: The imported class object.
+        type: The imported class object.
 
     """
     module_path, class_name = module_class.rsplit('.', 1)
@@ -39,7 +38,7 @@ def dynamic_import(module_class: str) -> Any:
 
 
 def read_yaml(file_path: str) -> dict:
-    """Reads a YAML configuration file and returns its contents as a dictionary.
+    """Read a YAML configuration file and return its contents as a dictionary.
 
     Args:
         file_path (str): Path to the YAML file.
@@ -54,8 +53,9 @@ def read_yaml(file_path: str) -> dict:
 
 
 def read_audio(file_path: str, sample_rate: int) -> ndarray:
-    """Reads an audio file, resamples it to the target sampling frequency if necessary,
-    and returns the audio waveform as a numpy array.
+    """Read an audio file and return its waveform as a numpy array.
+
+    The audio is resampled to the target sampling frequency if necessary.
 
     Args:
         file_path (str): Path to the audio file.
@@ -80,15 +80,15 @@ def read_audio(file_path: str, sample_rate: int) -> ndarray:
     return audio
 
 
-def read_hdf5(hdf5_name: str, hdf5_path: str) -> Any:
-    """Reads a dataset from an HDF5 file.
+def read_hdf5(hdf5_name: str, hdf5_path: str) -> ndarray:
+    """Read a dataset from an HDF5 file.
 
     Args:
         hdf5_name (str): Path to the HDF5 file.
         hdf5_path (str): Dataset path within the HDF5 file.
 
     Returns:
-        Any: Dataset values from the HDF5 file.
+        ndarray: Dataset values from the HDF5 file.
 
     """
     if not os.path.exists(hdf5_name):
@@ -113,7 +113,7 @@ def write_hdf5(
     write_data: ndarray,
     is_overwrite: bool | None = True,
 ) -> None:
-    """Writes a dataset to an HDF5 file, optionally overwriting existing datasets.
+    """Write a dataset to an HDF5 file, optionally overwriting existing datasets.
 
     Args:
         hdf5_name (str): HDF5 file path.
@@ -156,7 +156,7 @@ def write_hdf5(
 
 
 def check_hdf5(hdf5_name: str, hdf5_path: str) -> bool:
-    """Checks if a specified dataset exists in an HDF5 file.
+    """Check if a specified dataset exists in an HDF5 file.
 
     Args:
         hdf5_name (str): HDF5 file path.
@@ -200,7 +200,7 @@ def check_filename(list1: list[str], list2: list[str]) -> bool:
 
     """
 
-    def _filename(x):
+    def _filename(x: str) -> str:
         return os.path.basename(x).split('.')[0]
 
     list1 = list(map(_filename, list1))
@@ -210,8 +210,9 @@ def check_filename(list1: list[str], list2: list[str]) -> bool:
 
 
 def validate_length(xs: list, ys: list | None = None, hop_size: int | None = None) -> list:
-    """Validates and adjusts the lengths of feature arrays and corresponding audio data
-    for alignment during audio processing. If audio data is provided, their lengths
+    """Validate and adjust the lengths of feature arrays and corresponding audio data.
+
+    This aligns them during audio processing. If audio data is provided, their lengths
     are adjusted relative to the hop size.
 
     Args:

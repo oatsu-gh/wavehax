@@ -28,7 +28,7 @@ from wavehax.utils import read_hdf5, read_txt
 logger = getLogger(__name__)
 
 
-def compute_statistics(cfg: DictConfig):
+def compute_statistics(cfg: DictConfig) -> None:
     """Compute and save statistics (mean and variance) for normalization of acoustic features.
 
     This function processes each feature specified in the configuration, calculating
@@ -75,7 +75,8 @@ def compute_statistics(cfg: DictConfig):
 
 
 @hydra.main(version_base=None, config_path='config', config_name='compute_statistics')
-def main(cfg: DictConfig):
+def main(cfg: DictConfig) -> None:
+    """Compute feature statistics from the Hydra configuration."""
     logger.info(OmegaConf.to_yaml(cfg))
     compute_statistics(cfg)
 

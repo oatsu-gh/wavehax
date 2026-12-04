@@ -11,7 +11,7 @@ References:
 
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import cast
 
 import torch
 import torch.nn as nn
@@ -67,8 +67,8 @@ class AdaptiveConv1d(nn.Module):
         in_channels: int,
         out_channels: int,
         kernel_size: int,
-        dilation: int | None = 1,
-        bias: bool | None = True,
+        dilation: int = 1,
+        bias: bool = True,
     ) -> None:
         """Initialize the AdaptiveConv1d module.
 
@@ -109,9 +109,9 @@ class AdaptiveConv1d(nn.Module):
         """
         out = 0.0
         xs = pd_indexing1d(x, d, self.dilation)
-        for x, f in zip(xs, self.convs):
+        for x, f in zip(xs, self.convs, strict=False):
             out = out + f(x)
-        return out
+        return cast('Tensor', out)
 
 
 def pd_indexing2d(x: Tensor, dh: Tensor, dw: Tensor, dilation: tuple[int, int]) -> list[Tensor]:
@@ -177,8 +177,8 @@ class AdaptiveConv2d(nn.Module):
         in_channels: int,
         out_channels: int,
         kernel_size: int | tuple[int, int],
-        dilation: int | tuple[int, int] | None = 1,
-        bias: bool | None = True,
+        dilation: int | tuple[int, int] = 1,
+        bias: bool = True,
     ) -> None:
         """Initialize AdaptiveConv2d module.
 
@@ -222,6 +222,6 @@ class AdaptiveConv2d(nn.Module):
         """
         out = 0.0
         xs = pd_indexing2d(x, dh, dw, self.dilation)
-        for x, f in zip(xs, self.convs):
+        for x, f in zip(xs, self.convs, strict=False):
             out = out + f(x)
-        return out
+        return cast('Tensor', out)

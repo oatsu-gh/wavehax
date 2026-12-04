@@ -3,8 +3,6 @@
 
 """Modules for signal decomposition."""
 
-from typing import List, Tuple
-
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -18,11 +16,14 @@ else:
     from scipy.signal import kaiser
 
 
-def is_power_of_two(n: int):
+def is_power_of_two(n: int) -> bool:
+    """Return True if n is a positive power of two."""
     return n > 0 and (n & (n - 1)) == 0
 
 
-def design_prototype_filter(taps=62, cutoff_ratio=0.142, beta=9.0):
+def design_prototype_filter(
+    taps: int = 62, cutoff_ratio: float = 0.142, beta: float = 9.0
+) -> np.ndarray:
     """Design a prototype filter for Pseudo Quadrature Mirror Filter (PQMF) banks.
 
     Reference:
@@ -67,13 +68,17 @@ class PQMF(nn.Module):
         - ParallelWaveGAN (https://github.com/kan-bayashi/ParallelWaveGAN)
     """
 
+    updown_filter: Tensor
+    analysis_filter: Tensor
+    synthesis_filter: Tensor
+
     def __init__(
         self,
         num_split: int = 4,
         taps: int = 62,
         cutoff_ratio: float = 0.142,
         beta: float = 9.0,
-    ):
+    ) -> None:
         """Initilize PQMF module.
 
         The cutoff_ratio and beta parameters are optimized for #num_split = 4.
@@ -167,6 +172,8 @@ class MultiStream1d(nn.Module):
         (https://ast-astrec.nict.go.jp/release/preprints/preprint_asru_2021_okamoto.pdf)
     """
 
+    updown_filter: Tensor
+
     def __init__(self, num_split: int = 4, taps: int = 62) -> None:
         """Initilize MultiStream1d module.
 
@@ -243,6 +250,9 @@ class DWT1d(nn.Module):
     the input signal into its approximation and detail components.
     """
 
+    lpf: Tensor
+    hpf: Tensor
+
     def __init__(self, num_split: int) -> None:
         """Initialize the DWT1d module.
 
@@ -278,7 +288,7 @@ class DWT1d(nn.Module):
         return low, high
 
     def inverse(self, low: Tensor, high: Tensor) -> Tensor:
-        """Applies the inverse DWT to reconstruct a signal from its components.
+        """Apply the inverse DWT to reconstruct a signal from its components.
 
         Args:
             low (Tensor): Low-frequency component.
@@ -331,7 +341,7 @@ class DWT1d(nn.Module):
         exponent = self.num_split.bit_length() - 1
         new_xs: list[Tensor] = []
         for _ in range(exponent):
-            for scale, detail in zip(xs[::2], xs[1::2]):
+            for scale, detail in zip(xs[::2], xs[1::2], strict=False):
                 x = self.inverse(scale, detail)
                 new_xs += [x]
             xs = new_xs

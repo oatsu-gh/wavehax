@@ -1,20 +1,19 @@
-"""This code is adapted from the implementation by Ross Wightman.
+"""Drop path (Stochastic Depth) adapted from the implementation by Ross Wightman.
+
 The original code can be found at the following link:
 https://github.com/huggingface/pytorch-image-models/blob/main/timm/layers/drop.py.
 
 Copyright 2020 Ross Wightman. All rights reserved.
 """
 
-from typing import Optional
-
 from torch import Tensor, nn
 
 
 def drop_path(
     x: Tensor,
-    drop_prob: float | None = 0.0,
-    training: bool | None = False,
-    scale_by_keep: bool | None = True,
+    drop_prob: float = 0.0,
+    training: bool = False,
+    scale_by_keep: bool = True,
 ) -> Tensor:
     """Drop paths (Stochastic Depth) per sample (when applied in main path of residual blocks).
 
@@ -37,13 +36,22 @@ def drop_path(
 class DropPath(nn.Module):
     """Drop paths (Stochastic Depth) per sample (when applied in main path of residual blocks)."""
 
-    def __init__(self, drop_prob: float | None = 0.0, scale_by_keep: bool | None = True) -> None:
+    def __init__(self, drop_prob: float = 0.0, scale_by_keep: bool = True) -> None:
+        """Initialize DropPath.
+
+        Args:
+            drop_prob: Probability of dropping a path.
+            scale_by_keep: Whether to scale kept paths by 1 / keep_prob.
+
+        """
         super().__init__()
         self.drop_prob = drop_prob
         self.scale_by_keep = scale_by_keep
 
     def forward(self, x: Tensor) -> Tensor:
+        """Apply drop path to the input tensor."""
         return drop_path(x, self.drop_prob, self.training, self.scale_by_keep)
 
     def extra_repr(self) -> str:
+        """Return the extra representation of the module."""
         return f'drop_prob={round(self.drop_prob, 3):0.3f}'

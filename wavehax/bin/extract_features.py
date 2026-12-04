@@ -19,7 +19,6 @@ import copy
 import multiprocessing as mp
 import os
 from logging import getLogger
-from typing import Dict, List, Optional, Tuple
 
 import hydra
 import numpy as np
@@ -55,7 +54,7 @@ ALPHA = {
 }
 
 
-def path_create(audio_paths: list[str], in_dir: str, out_dir: str, extname: str) -> list[str]:
+def path_create(audio_paths: list[str], in_dir: str, out_dir: str, extname: str) -> None:
     """Create directories and prepare paths for feature files.
 
     Args:
@@ -64,17 +63,15 @@ def path_create(audio_paths: list[str], in_dir: str, out_dir: str, extname: str)
         out_dir (str): Directory where the extracted features will be saved.
         extname (str): File extension for the output files (e.g., "h5" for HDF5 files).
 
-    Returns:
-        List[str]: List of paths where the extracted features will be saved.
-
     """
     for audio_path in audio_paths:
         path_replace(audio_path, in_dir, out_dir, extname=extname)
 
 
 def path_replace(file_path: str, in_dir: str, out_dir: str, extname: str | None = None) -> str:
-    """Modify the file path by replacing the input directory with the output directory,
-    and optionally changing the file extension.
+    """Replace the input directory in the path with the output directory.
+
+    The file extension is optionally changed as well.
 
     Args:
         file_path (str): Original file path.
@@ -94,18 +91,18 @@ def path_replace(file_path: str, in_dir: str, out_dir: str, extname: str | None 
 
 
 def spk_division(
-    file_list: list[str], cfg: dict, spk_info: dict, split: str | None = '/'
-) -> tuple[list[list[str]], dict]:
+    file_list: list[str], cfg: DictConfig, spk_info: dict, split: str | None = '/'
+) -> tuple[list[list[str]], list[DictConfig]]:
     """Divide a list of audio files based on the speaker and prepare speaker-specific configurations.
 
     Args:
         file_list (List[str]): List of audio file paths.
-        cfg (Dict): Configuration dictionary with default parameters.
+        cfg (DictConfig): Configuration with default parameters.
         spk_info (Dict): Dictionary containing speaker-specific information such as F0 range.
         split (str, optional): Delimiter used to split file paths and extract speaker information (default: "/").
 
     Returns:
-        Tuple[List[List[str]], Dict]:
+        Tuple[List[List[str]], List[DictConfig]]:
             - List of file lists grouped by speaker.
             - List of speaker-specific configurations (modified copies of the original cfg).
 
@@ -136,12 +133,12 @@ def spk_division(
     return file_lists, cfgs
 
 
-def feature_list_create(audio_scp: str, cfg: dict) -> None:
+def feature_list_create(audio_scp: str, cfg: DictConfig) -> None:
     """Create a list file containing paths to feature files.
 
     Args:
         audio_scp (str): Path to the SCP file that lists input audio files.
-        cfg (Dict): Configuration dictionary with input and output directory information.
+        cfg (DictConfig): Configuration with input and output directory information.
 
     """
     feature_list_file = audio_scp.replace('scp/', 'list/').replace('.scp', '.list')
@@ -157,13 +154,13 @@ def feature_list_create(audio_scp: str, cfg: dict) -> None:
             f.write(f'{feat_name}\n')
 
 
-def extract_acoustic_features(queue: mp.Queue, audio_paths: list[str], cfg: dict) -> None:
+def extract_acoustic_features(queue: mp.Queue, audio_paths: list[str], cfg: DictConfig) -> None:
     """Extract various acoustic features (F0, mel-spectrogram, spectral envelope, etc.) from a list of WAV files.
 
     Args:
         queue (multiprocessing.Queue): Queue to communicate the status of the process.
-        wav_paths (List[str]): List of paths to the WAV files for feature extraction.
-        cfg (Dict): Configuration dictionary for feature extraction parameters.
+        audio_paths (List[str]): List of paths to the WAV files for feature extraction.
+        cfg (DictConfig): Configuration for feature extraction parameters.
 
     """
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -202,7 +199,7 @@ def extract_acoustic_features(queue: mp.Queue, audio_paths: list[str], cfg: dict
         x = read_audio(audio_path, cfg.sample_rate).astype(np.float64)
 
         # Extract F0
-        f0, t = pyworld.harvest(
+        f0, t = pyworld.harvest(  # ty: ignore[missing-attribute]  # compiled module lacks stubs
             x,
             fs=cfg.sample_rate,
             f0_floor=f0_min if f0_min > 0 else cfg['f0_min'],
@@ -213,8 +210,12 @@ def extract_acoustic_features(queue: mp.Queue, audio_paths: list[str], cfg: dict
             f0 *= 0.0
 
         # Extract spectral envelope and aperiodicity
-        env = pyworld.cheaptrick(x, f0, t, fs=cfg.sample_rate, fft_size=cfg.fft_size)
-        ap = pyworld.d4c(x, f0, t, fs=cfg.sample_rate, fft_size=cfg.fft_size)
+        env = pyworld.cheaptrick(  # ty: ignore[missing-attribute]  # compiled module lacks stubs
+            x, f0, t, fs=cfg.sample_rate, fft_size=cfg.fft_size
+        )
+        ap = pyworld.d4c(  # ty: ignore[missing-attribute]  # compiled module lacks stubs
+            x, f0, t, fs=cfg.sample_rate, fft_size=cfg.fft_size
+        )
 
         # Convert F0 to continuous F0 and voiced/unvoiced flags
         cf0 = convert_to_continuous_f0(np.copy(f0))
@@ -226,7 +227,9 @@ def extract_acoustic_features(queue: mp.Queue, audio_paths: list[str], cfg: dict
 
         # Convert aperiodicity to mel-generalized cepstra and coded aperiodicity (MAP and CAP)
         map = pysptk.sp2mc(ap, order=cfg.map_dim - 1, alpha=ALPHA[cfg.sample_rate])
-        bap = pyworld.code_aperiodicity(ap, cfg.sample_rate)
+        bap = pyworld.code_aperiodicity(  # ty: ignore[missing-attribute]  # compiled module lacks stubs
+            ap, cfg.sample_rate
+        )
 
         # Extract mel-spectrogram (MEL)
         x = torch.tensor(x, dtype=torch.float, device=device).view(1, -1)
@@ -260,6 +263,7 @@ def extract_acoustic_features(queue: mp.Queue, audio_paths: list[str], cfg: dict
 
 @hydra.main(config_path='config', config_name='extract_features')
 def main(cfg: DictConfig) -> None:
+    """Extract acoustic features in parallel from the Hydra configuration."""
     logger.info(OmegaConf.to_yaml(cfg))
 
     # Read audio file list

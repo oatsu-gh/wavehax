@@ -3,8 +3,6 @@
 
 """Utility functions."""
 
-from typing import Any
-
 import torch
 from torch import nn
 
@@ -15,11 +13,11 @@ else:
     from torch.nn.utils import weight_norm as torch_weight_norm
 
 
-def weight_norm(m: Any) -> None:
+def weight_norm(m: nn.Module) -> None:
     """Apply weight normalization to the given module if it is a supported layer type.
 
     Args:
-        m (Any): Module to apply weight normalization to.
+        m (nn.Module): Module to apply weight normalization to.
 
     """
     if isinstance(
@@ -29,11 +27,11 @@ def weight_norm(m: Any) -> None:
         torch_weight_norm(m)
 
 
-def spectral_norm(m: Any) -> None:
+def spectral_norm(m: nn.Module) -> None:
     """Apply spectral normalization to the given module if it is a supported layer type.
 
     Args:
-        m (Any): Module to apply spectral normalization to.
+        m (nn.Module): Module to apply spectral normalization to.
 
     """
     if isinstance(
@@ -43,11 +41,11 @@ def spectral_norm(m: Any) -> None:
         nn.utils.spectral_norm(m)
 
 
-def remove_weight_norm(m: Any) -> None:
+def remove_weight_norm(m: nn.Module) -> None:
     """Remove weight normalization from the given module if it has weight normalization applied.
 
     Args:
-        m (Any): Module to remove weight normalization from.
+        m (nn.Module): Module to remove weight normalization from.
 
     """
     try:

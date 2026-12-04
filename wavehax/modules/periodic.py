@@ -4,7 +4,6 @@
 """Functions for generating prior waveforms."""
 
 from logging import getLogger
-from typing import Optional
 
 import numpy as np
 import torch
@@ -16,12 +15,14 @@ from torchaudio.functional import resample
 logger = getLogger(__name__)
 
 
-def generate_noise(f0: Tensor, hop_length: int, *args, **kwargs) -> Tensor:
+def generate_noise(f0: Tensor, hop_length: int, *args: object, **kwargs: object) -> Tensor:
     """Generate Gaussian noise waveforms of specified duration based on input F0 sequences.
 
     Args:
         f0 (Tensor): F0 sequences with shape (batch, 1, frames).
         hop_length (int): Hop length of input f0 sequencess.
+        *args: Unused. Accepted for interface compatibility.
+        **kwargs: Unused. Accepted for interface compatibility.
 
     Returns:
         Tensor: Generated noise waveform with shape (batch, 1, frames * hop_length).
@@ -36,10 +37,10 @@ def generate_sine(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: float | None = 0.03,
-    random_init_phase: bool | None = True,
-    *args,
-    **kwargs,
+    noise_amplitude: float = 0.03,
+    random_init_phase: bool = True,
+    *args: object,
+    **kwargs: object,
 ) -> Tensor:
     """Generate sine waveforms based on F0 sequences.
 
@@ -49,6 +50,8 @@ def generate_sine(
         sample_rate (int): Sampling frequency of the waveform in Hz.
         noise_amplitude (float, optional): Amplitude of the noise component added to the waveform (default: 0.03).
         random_init_phase (bool, optional): Whether to initialize phases randomly (default: True).
+        *args: Unused. Accepted for interface compatibility.
+        **kwargs: Unused. Accepted for interface compatibility.
 
     Returns:
         Tensor: Generated sine waveform with shape (batch, 1, frames * hop_length).
@@ -74,12 +77,12 @@ def generate_sawtooth(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: float | None = 0.03,
-    random_init_phase: bool | None = True,
-    oversampling: int | None = 8,
-    lowpass_filter_width: int | None = 15,
-    *args,
-    **kwargs,
+    noise_amplitude: float = 0.03,
+    random_init_phase: bool = True,
+    oversampling: int = 8,
+    lowpass_filter_width: int = 15,
+    *args: object,
+    **kwargs: object,
 ) -> Tensor:
     """Generate sawtooth waveforms based on F0 sequences.
 
@@ -91,6 +94,8 @@ def generate_sawtooth(
         random_init_phase (bool, optional): Whether to initialize phases randomly (default: True).
         oversampling (int, optional): Oversampling factor to reduce aliasing (default: 8).
         lowpass_filter_width (int, optional): Low-pass filter length used for downsampling (default: 15).
+        *args: Unused. Accepted for interface compatibility.
+        **kwargs: Unused. Accepted for interface compatibility.
 
     Returns:
         Tensor: Generated sawtooth waveform with shape (batch, 1, frames * hop_length).
@@ -131,15 +136,16 @@ def generate_pcph(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: float | None = 0.01,
-    random_init_phase: bool | None = True,
-    power_factor: float | None = 0.1,
+    noise_amplitude: float = 0.01,
+    random_init_phase: bool = True,
+    power_factor: float = 0.1,
     max_frequency: float | None = None,
-    *args,
-    **kwargs,
+    *args: object,
+    **kwargs: object,
 ) -> Tensor:
     """Generate pseudo-constant-power harmonic waveforms based on input F0 sequences.
-    The spectral envelope of harmonics is designed to have flat spectral envelopes.
+
+    The spectral envelope of harmonics is designed to be flat.
 
     Args:
         f0 (Tensor): F0 sequences with shape (batch, 1, frames).
@@ -149,6 +155,8 @@ def generate_pcph(
         random_init_phase (bool, optional): Whether to initialize phases randomly (default: True).
         power_factor (float, optional): Factor to control the power of harmonics (default: 0.1).
         max_frequency (float, optional): Maximum frequency to define the number of harmonics (default: None).
+        *args: Unused. Accepted for interface compatibility.
+        **kwargs: Unused. Accepted for interface compatibility.
 
     Returns:
         Tensor: Generated harmonic waveform with shape (batch, 1, frames * hop_length).
@@ -198,14 +206,15 @@ def generate_pcph_linear_decay(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: float | None = 0.01,
-    random_init_phase: bool | None = True,
-    power_factor: float | None = 0.1,
+    noise_amplitude: float = 0.01,
+    random_init_phase: bool = True,
+    power_factor: float = 0.1,
     max_frequency: float | None = None,
-    *args,
-    **kwargs,
+    *args: object,
+    **kwargs: object,
 ) -> Tensor:
     """Generate pseudo-constant-power harmonic waveforms based on input F0 sequences.
+
     The spectral envelope of harmonics is designed to linearly decay in each time frame.
 
     Args:
@@ -216,6 +225,8 @@ def generate_pcph_linear_decay(
         random_init_phase (bool, optional): Whether to initialize phases randomly (default: True).
         power_factor (float, optional): Factor to control the power of harmonics (default: 0.1).
         max_frequency (float, optional): Maximum frequency to define the number of harmonics (default: None).
+        *args: Unused. Accepted for interface compatibility.
+        **kwargs: Unused. Accepted for interface compatibility.
 
     Returns:
         Tensor: Generated harmonic waveform with shape (batch, 1, frames * hop_length).
@@ -279,17 +290,18 @@ def generate_pcph_closed_form(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: float | None = 0.01,
-    random_init_phase: bool | None = True,
-    power_factor: float | None = 0.1,
+    noise_amplitude: float = 0.01,
+    random_init_phase: bool = True,
+    power_factor: float = 0.1,
     max_frequency: float | None = None,
-    epsilon: float | None = 1e-6,
-    use_modulo: bool | None = True,
+    epsilon: float = 1e-6,
+    use_modulo: bool = True,
 ) -> torch.Tensor:
-    """An optimized O(1) generator for Pseudo-Constant-Power Harmonic waveforms.
+    """Generate Pseudo-Constant-Power Harmonic waveforms with an optimized O(1) algorithm.
+
     Uses the Dirichlet kernel closed-form identity formula for speed and efficiency.
     """
-    batch, _, frames = f0.size()
+    batch = f0.size(0)
     device = f0.device
 
     # F0 upsampling

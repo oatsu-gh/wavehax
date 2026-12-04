@@ -9,7 +9,6 @@ References:
 """
 
 from logging import getLogger
-from typing import Optional
 
 import numpy as np
 import pyloudnorm as pyln
@@ -20,8 +19,10 @@ from scipy.interpolate import interp1d
 logger = getLogger(__name__)
 
 
-def normalize_loudness(audio: ndarray, sample_rate: int, target_db: float | None = -24.0):
-    """Normalizes the loudness of an input monaural audio signal.
+def normalize_loudness(
+    audio: ndarray, sample_rate: int, target_db: float | None = -24.0
+) -> ndarray:
+    """Normalize the loudness of an input monaural audio signal.
 
     Args:
         audio (ndarray): Input audio waveform.
@@ -39,7 +40,7 @@ def normalize_loudness(audio: ndarray, sample_rate: int, target_db: float | None
 
 
 def fill_zeros_with_neighbors(arr: ndarray) -> ndarray:
-    """Replaces zero values in the input array with the nearest non-zero values from neighboring indices.
+    """Replace zero values in the input array with the nearest non-zero neighbors.
 
     Args:
         arr (ndarray): Input array.
@@ -59,8 +60,9 @@ def fill_zeros_with_neighbors(arr: ndarray) -> ndarray:
 
 
 def convert_to_continuous_f0(f0: ndarray) -> ndarray:
-    """Converts an F0 sequence with intermittent zero values into a continuous F0 array
-    by linearly interpolating over non-zero values.
+    """Convert an F0 sequence with intermittent zeros into a continuous F0 array.
+
+    Zero values are filled by linearly interpolating over non-zero values.
 
     Args:
         f0 (ndarray): Input F0 array with zero and non-zero values.

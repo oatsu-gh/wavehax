@@ -4,7 +4,6 @@
 """Wavehax generator modules."""
 
 from functools import partial
-from typing import List
 
 import torch
 from einops import rearrange
@@ -62,6 +61,7 @@ class WavehaxGenerator(nn.Module):
             drop_prob (float): Probability of dropping paths for stochastic depth (default: 0.0).
             use_layer_norm (bool): If True, layer normalization is used; otherwise,
                 batch normalization is applied (default: True).
+            framewise_norm (bool): If True, normalization is performed independently for each time frame.
             use_logmag_phase (bool): Whether to use log-magnitude and phase for STFT (default: False).
 
         """
@@ -112,11 +112,11 @@ class WavehaxGenerator(nn.Module):
 
         self.apply(self.init_weights)
 
-    def init_weights(self, m) -> None:
+    def init_weights(self, m: nn.Module) -> None:
         """Initialize weights of the module.
 
         Args:
-            m (Any): Module to initialize.
+            m (nn.Module): Module to initialize.
 
         """
         if isinstance(m, (nn.Conv1d, nn.Conv2d)):
@@ -124,7 +124,7 @@ class WavehaxGenerator(nn.Module):
             if m.bias is not None:
                 nn.init.constant_(m.bias, 0.0)
 
-    def forward(self, cond: Tensor, f0: Tensor) -> Tensor:
+    def forward(self, cond: Tensor, f0: Tensor) -> tuple[Tensor, Tensor]:
         """Calculate forward propagation.
 
         Args:
@@ -174,6 +174,16 @@ class WavehaxGenerator(nn.Module):
 
     @torch.inference_mode()
     def inference(self, cond: Tensor, f0: Tensor) -> Tensor:
+        """Generate waveforms without gradient tracking.
+
+        Args:
+            cond (Tensor): Conditioning features with shape (batch, in_channels, frames).
+            f0 (Tensor): F0 sequences with shape (batch, 1, frames).
+
+        Returns:
+            Tensor: Generated waveforms with shape (batch, 1, frames * hop_length).
+
+        """
         return self(cond, f0)[0]
 
 
@@ -218,6 +228,7 @@ class ComplexWavehaxGenerator(nn.Module):
             drop_prob (float): Probability of dropping paths for stochastic depth (default: 0.0).
             use_layer_norm (bool): If True, layer normalization is used; otherwise,
                 batch normalization is applied (default: True).
+            framewise_norm (bool): If True, normalization is performed independently for each time frame.
             init_weights (bool): If True, apply the weight initialization of the standard Wavehax,
                 instead of the weight initialization designed for complex-valued weights (default: False).
 
@@ -270,11 +281,11 @@ class ComplexWavehaxGenerator(nn.Module):
         if init_weights:
             self.apply(self.init_weights)
 
-    def init_weights(self, m) -> None:
+    def init_weights(self, m: nn.Module) -> None:
         """Initialize weights of the module.
 
         Args:
-            m (Any): Module to initialize.
+            m (nn.Module): Module to initialize.
 
         """
         if isinstance(m, (nn.Conv1d, nn.Conv2d)):
@@ -282,7 +293,7 @@ class ComplexWavehaxGenerator(nn.Module):
             if m.bias is not None:
                 nn.init.constant_(m.bias, 0.0)
 
-    def forward(self, cond: Tensor, f0: Tensor) -> Tensor:
+    def forward(self, cond: Tensor, f0: Tensor) -> tuple[Tensor, Tensor]:
         """Calculate forward propagation.
 
         Args:
@@ -325,6 +336,16 @@ class ComplexWavehaxGenerator(nn.Module):
 
     @torch.inference_mode()
     def inference(self, cond: Tensor, f0: Tensor) -> Tensor:
+        """Generate waveforms without gradient tracking.
+
+        Args:
+            cond (Tensor): Conditioning features with shape (batch, in_channels, frames).
+            f0 (Tensor): F0 sequences with shape (batch, 1, frames).
+
+        Returns:
+            Tensor: Generated waveforms with shape (batch, 1, frames * hop_length).
+
+        """
         return self(cond, f0)[0]
 
 
@@ -422,13 +443,19 @@ class MultiScaleWavehaxGenerator(nn.Module):
         # Initialize weights
         self.apply(self.init_weights)
 
-    def init_weights(self, m) -> None:
+    def init_weights(self, m: nn.Module) -> None:
+        """Initialize weights of the module.
+
+        Args:
+            m (nn.Module): Module to initialize.
+
+        """
         if isinstance(m, (nn.Conv1d, nn.Conv2d)):
             nn.init.trunc_normal_(m.weight, std=0.02)
             if m.bias is not None:
                 nn.init.constant_(m.bias, 0.0)
 
-    def forward(self, cond: Tensor, f0: Tensor) -> Tensor:
+    def forward(self, cond: Tensor, f0: Tensor) -> tuple[Tensor, Tensor]:
         """Calculate forward propagation.
 
         Args:
@@ -475,8 +502,8 @@ class MultiScaleWavehaxGenerator(nn.Module):
         xs = list(x.chunk(2 * self.num_splits, dim=1))
         ys: list[Tensor] = []
 
-        # Apply iSTFT with OLA to each sub-signal’s complex spectrogram
-        for real, imag in zip(xs[:-1:2], xs[1::2]):
+        # Apply iSTFT with OLA to each sub-signal's complex spectrogram
+        for real, imag in zip(xs[:-1:2], xs[1::2], strict=False):
             real, imag = real.squeeze(1), imag.squeeze(1)
             y = self.stft.inverse(real, imag)
             ys += [y]
@@ -488,4 +515,14 @@ class MultiScaleWavehaxGenerator(nn.Module):
 
     @torch.inference_mode()
     def inference(self, cond: Tensor, f0: Tensor) -> Tensor:
+        """Generate waveforms without gradient tracking.
+
+        Args:
+            cond (Tensor): Conditioning features with shape (batch, in_channels, frames).
+            f0 (Tensor): F0 sequences with shape (batch, 1, frames).
+
+        Returns:
+            Tensor: Generated waveforms with shape (batch, 1, frames * hop_length).
+
+        """
         return self(cond, f0)[0]

@@ -1,8 +1,10 @@
+"""Setup script for the Wavehax package."""
+
 import os
 
 from setuptools import find_packages, setup
 
-from wavehax import __version__
+from wavehax import __version__  # ty: ignore[missing-module-member]  # resolves to repo dir
 
 requirements = {
     'install': [
