@@ -1,14 +1,14 @@
 # Copyright 2024 Reo Yoneyama (Nagoya University)
 #  MIT License (https://opensource.org/licenses/MIT)
 
-"""
-Pitch-dependent dilated convolutional neural networks (PDCNNs).
+"""Pitch-dependent dilated convolutional neural networks (PDCNNs).
 
 This module implements pitch-dependent dilated convolutions for both 1D and 2D convolutions,
 where the dilation factor depends on the input's fundamental frequencies (F0).
 
 References:
     - https://github.com/bigpon/QPPWG
+
 """
 
 from typing import List, Optional, Tuple, Union
@@ -18,9 +18,8 @@ import torch.nn as nn
 from torch import Tensor
 
 
-def pd_indexing1d(x: Tensor, d: Tensor, dilation: int) -> Tuple[Tensor, Tensor, Tensor]:
-    """
-    Perform pitch-dependent indexing for temporal sequences.
+def pd_indexing1d(x: Tensor, d: Tensor, dilation: int) -> tuple[Tensor, Tensor, Tensor]:
+    """Perform pitch-dependent indexing for temporal sequences.
 
     This function applies pitch-dependent dilation to the input tensor `x`, retrieving past,
     current (center), and future elements based on pitch-dependent dilation factors.
@@ -35,6 +34,7 @@ def pd_indexing1d(x: Tensor, d: Tensor, dilation: int) -> Tuple[Tensor, Tensor, 
             - Past output tensor with shape (batch, channels, length).
             - Center element tensor with shape (batch, channels, length).
             - Future output tensor with shape (batch, channels, length).
+
     """
     B, C, T = x.size()
     batch_index = torch.arange(0, B, dtype=torch.long, device=x.device).reshape(B, 1, 1)
@@ -56,8 +56,7 @@ def pd_indexing1d(x: Tensor, d: Tensor, dilation: int) -> Tuple[Tensor, Tensor, 
 
 
 class AdaptiveConv1d(nn.Module):
-    """
-    Pitch-dependent dilated 1d convolutional neural network module.
+    """Pitch-dependent dilated 1d convolutional neural network module.
 
     This module performs 1D convolution with pitch-dependent dilation, adjusting
     the dilation factor based on the input's fundamental frequency (F0).
@@ -68,11 +67,10 @@ class AdaptiveConv1d(nn.Module):
         in_channels: int,
         out_channels: int,
         kernel_size: int,
-        dilation: Optional[int] = 1,
-        bias: Optional[bool] = True,
+        dilation: int | None = 1,
+        bias: bool | None = True,
     ) -> None:
-        """
-        Initialize the AdaptiveConv1d module.
+        """Initialize the AdaptiveConv1d module.
 
         Args:
             in_channels (int): Number of input channels.
@@ -80,6 +78,7 @@ class AdaptiveConv1d(nn.Module):
             kernel_size (int): Kernel size of the convolution.
             dilation (int, optional): Dilation factor for the convolution (default: 1).
             bias (bool, optional): Whether to include a bias term in the convolution (default: True).
+
         """
         super().__init__()
         assert kernel_size in [1, 3]
@@ -98,8 +97,7 @@ class AdaptiveConv1d(nn.Module):
         )
 
     def forward(self, x: Tensor, d: Tensor) -> Tensor:
-        """
-        Calculate forward propagation.
+        """Calculate forward propagation.
 
         Args:
             x (Tensor): Input tensor with shape (batch, in_channels, length).
@@ -107,6 +105,7 @@ class AdaptiveConv1d(nn.Module):
 
         Returns:
             Tensor: Output tensor with shape (batch, out_channels, length).
+
         """
         out = 0.0
         xs = pd_indexing1d(x, d, self.dilation)
@@ -115,11 +114,8 @@ class AdaptiveConv1d(nn.Module):
         return out
 
 
-def pd_indexing2d(
-    x: Tensor, dh: Tensor, dw: Tensor, dilation: Tuple[int, int]
-) -> List[Tensor]:
-    """
-    Perform pitch-dependent indexing for time-frequency feature maps.
+def pd_indexing2d(x: Tensor, dh: Tensor, dw: Tensor, dilation: tuple[int, int]) -> list[Tensor]:
+    """Perform pitch-dependent indexing for time-frequency feature maps.
 
     This function retrieves elements from a time-frequency map using pitch-dependent dilation factors
     in both the time and frequency dimensions.
@@ -132,24 +128,15 @@ def pd_indexing2d(
 
     Returns:
         List[Tensor]: List of indexed tensors, where each tensor has shape (batch, channels, bins, frames).
+
     """
     B, C, H, W = x.size()
-    batch_index = torch.arange(0, B, dtype=torch.long, device=x.device).reshape(
-        B, 1, 1, 1
-    )
+    batch_index = torch.arange(0, B, dtype=torch.long, device=x.device).reshape(B, 1, 1, 1)
     ch_index = torch.arange(0, C, dtype=torch.long, device=x.device).reshape(1, C, 1, 1)
-    freq_index = torch.arange(0, H, dtype=torch.long, device=x.device).reshape(
-        1, 1, H, 1
-    )
-    frame_index = torch.arange(0, W, dtype=torch.long, device=x.device).reshape(
-        1, 1, 1, W
-    )
-    dilations_h = torch.clamp(
-        (dh * dilation[0]).unsqueeze(2).expand(-1, -1, H, -1).long(), min=1
-    )
-    dilations_w = torch.clamp(
-        (dw * dilation[1]).unsqueeze(2).expand(-1, -1, -1, W).long(), min=1
-    )
+    freq_index = torch.arange(0, H, dtype=torch.long, device=x.device).reshape(1, 1, H, 1)
+    frame_index = torch.arange(0, W, dtype=torch.long, device=x.device).reshape(1, 1, 1, W)
+    dilations_h = torch.clamp((dh * dilation[0]).unsqueeze(2).expand(-1, -1, H, -1).long(), min=1)
+    dilations_w = torch.clamp((dw * dilation[1]).unsqueeze(2).expand(-1, -1, -1, W).long(), min=1)
 
     idx_base = torch.arange(0, H, dtype=torch.long, device=x.device).reshape(1, 1, H, 1)
     # Get lower index (assume reflect padding)
@@ -179,8 +166,7 @@ def pd_indexing2d(
 
 
 class AdaptiveConv2d(nn.Module):
-    """
-    Pitch-dependent dilated 2D convolutional neural network module.
+    """Pitch-dependent dilated 2D convolutional neural network module.
 
     This module performs 2D convolution with pitch-dependent dilation, adjusting
     the dilation factors for both time and frequency dimensions.
@@ -190,12 +176,11 @@ class AdaptiveConv2d(nn.Module):
         self,
         in_channels: int,
         out_channels: int,
-        kernel_size: Union[int, Tuple[int, int]],
-        dilation: Optional[Union[int, Tuple[int, int]]] = 1,
-        bias: Optional[bool] = True,
+        kernel_size: int | tuple[int, int],
+        dilation: int | tuple[int, int] | None = 1,
+        bias: bool | None = True,
     ) -> None:
-        """
-        Initialize AdaptiveConv2d module.
+        """Initialize AdaptiveConv2d module.
 
         Args:
             in_channels (int): Number of input channels.
@@ -203,6 +188,7 @@ class AdaptiveConv2d(nn.Module):
             kernel_size (Union[int, Tuple[int, int]]): Kernel size for the convolution.
             dilation (Union[int, Tuple[int, int]], optional): Dilation factors for both time and frequency dimensions (default: 1).
             bias (bool, optional): Whether to include a bias term in the convolution (default: True).
+
         """
         super().__init__()
         assert kernel_size in [1, 3, (1, 1), (1, 3), (3, 1), (3, 3)]
@@ -223,8 +209,7 @@ class AdaptiveConv2d(nn.Module):
         )
 
     def forward(self, x: Tensor, dh: Tensor, dw: Tensor) -> Tensor:
-        """
-        Calculate forward propagation.
+        """Calculate forward propagation.
 
         Args:
             x (Tensor): Input tensor with shape (batch, channels, bins, frames).
@@ -233,6 +218,7 @@ class AdaptiveConv2d(nn.Module):
 
         Returns:
             Tensor: Output tensor with shape (batch, out_channels, height, width).
+
         """
         out = 0.0
         xs = pd_indexing2d(x, dh, dw, self.dilation)

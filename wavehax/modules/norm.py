@@ -12,15 +12,15 @@ from torch import Tensor
 
 class NormLayer(nn.Module):
     def __init__(
-        self, channels: int, eps: Optional[float] = 1e-6, affine: Optional[bool] = True
+        self, channels: int, eps: float | None = 1e-6, affine: bool | None = True
     ) -> None:
-        """
-        Initialize the NormLayer module.
+        """Initialize the NormLayer module.
 
         Args:
             channels (int): Number of input features.
             eps (float, optional): A small constant added to the denominator for numerical stability (default: 1e-6).
             affine (bool, optional): If True, this module has learnable affine parameters (default: True).
+
         """
         super().__init__()
         self.channels = channels
@@ -35,11 +35,10 @@ class NormLayer(nn.Module):
         self,
         x: Tensor,
         dim: int,
-        mean: Optional[Tensor] = None,
-        var: Optional[Tensor] = None,
-    ) -> Tuple[Tensor, Tensor, Tensor]:
-        """
-        Apply normalization to the input tensor.
+        mean: Tensor | None = None,
+        var: Tensor | None = None,
+    ) -> tuple[Tensor, Tensor, Tensor]:
+        """Apply normalization to the input tensor.
 
         Args:
             x (Tensor): Input tensor with shape (batch, channels, ...).
@@ -49,6 +48,7 @@ class NormLayer(nn.Module):
 
         Returns:
             Tuple[Tensor, Tensor, Tensor]: Normalized tensor and statistics.
+
         """
         # Calculate the mean along dimensions to be reduced
         if mean is None:
@@ -76,16 +76,16 @@ class LayerNorm1d(NormLayer):
         self,
         channels: int,
         framewise: bool = False,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
     ) -> None:
-        """
-        Initialize the LayerNorm1d module.
+        """Initialize the LayerNorm1d module.
 
         Args:
             channels (int): Number of input features.
             eps (float, optional): A small constant added to the denominator for numerical stability (default: 1e-6).
             affine (bool, optional): If True, this module has learnable affine parameters (default: True).
+
         """
         super().__init__(channels, eps, affine)
         if framewise:
@@ -94,14 +94,14 @@ class LayerNorm1d(NormLayer):
             self.reduced_dim = [1, 2]
 
     def forward(self, x: Tensor) -> Tensor:
-        """
-        Apply layer normalization to the input tensor.
+        """Apply layer normalization to the input tensor.
 
         Args:
             x (Tensor): Input tensor with shape (batch, channels, height, width).
 
         Returns:
             Tensor: Normalized tensor.
+
         """
         x, *_ = self.normalize(x, dim=self.reduced_dim)
         return x
@@ -111,13 +111,12 @@ class BatchNorm1d(NormLayer):
     def __init__(
         self,
         channels: int,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
-        momentum: Optional[float] = 0.1,
-        track_running_stats: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
+        momentum: float | None = 0.1,
+        track_running_stats: bool | None = True,
     ) -> None:
-        """
-        Initialize the BatchNorm1d module.
+        """Initialize the BatchNorm1d module.
 
         Args:
             channels (int): Number of input features.
@@ -126,27 +125,26 @@ class BatchNorm1d(NormLayer):
             momentum (float, optional): The value used for the running_mean and running_var computation.
                 Can be set to None for cumulative moving average, i.e. simple average (default: None).
             track_running_stats (bool, optional): If True, tracks running mean and variance during training.
+
         """
         super().__init__(channels, eps, affine)
         self.momentum = momentum
         self.track_running_stats = track_running_stats
         if track_running_stats:
-            self.register_buffer(
-                "num_batches_tracked", torch.tensor(0, dtype=torch.long)
-            )
-            self.register_buffer("running_mean", torch.zeros(1, channels, 1))
-            self.register_buffer("running_var", torch.ones(1, channels, 1))
+            self.register_buffer('num_batches_tracked', torch.tensor(0, dtype=torch.long))
+            self.register_buffer('running_mean', torch.zeros(1, channels, 1))
+            self.register_buffer('running_var', torch.ones(1, channels, 1))
         self.reduced_dim = [0, 2]
 
     def forward(self, x: Tensor) -> Tensor:
-        """
-        Apply batch normalization to the input tensor.
+        """Apply batch normalization to the input tensor.
 
         Args:
             x (Tensor): Input tensor with shape (batch, channels, height, width).
 
         Returns:
             Tensor: Normalized tensor.
+
         """
         # Get the running statistics if needed
         if (not self.training) and self.track_running_stats:
@@ -188,17 +186,17 @@ class LayerNorm2d(NormLayer):
         self,
         channels: int,
         framewise: bool = False,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
     ) -> None:
-        """
-        Initialize the LayerNorm2d module.
+        """Initialize the LayerNorm2d module.
 
         Args:
             channels (int): Number of input features.
             framewise (bool, optional): If True, normalization is performed independently for each time frame.
             eps (float, optional): A small constant added to the denominator for numerical stability (default: 1e-6).
             affine (bool, optional): If True, this module has learnable affine parameters (default: True).
+
         """
         super().__init__(channels, eps, affine)
         if framewise:
@@ -207,14 +205,14 @@ class LayerNorm2d(NormLayer):
             self.reduced_dim = [1, 2, 3]
 
     def forward(self, x: Tensor) -> Tensor:
-        """
-        Apply normalization to the input tensor.
+        """Apply normalization to the input tensor.
 
         Args:
             x (Tensor): Input tensor with shape (batch, channels, height, width).
 
         Returns:
             Tensor: Normalized tensor.
+
         """
         x, *_ = self.normalize(x, dim=self.reduced_dim)
         return x
@@ -224,13 +222,12 @@ class BatchNorm2d(BatchNorm1d):
     def __init__(
         self,
         channels: int,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
-        momentum: Optional[float] = 0.1,
-        track_running_stats: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
+        momentum: float | None = 0.1,
+        track_running_stats: bool | None = True,
     ) -> None:
-        """
-        Initialize the BatchNorm2d module.
+        """Initialize the BatchNorm2d module.
 
         Args:
             channels (int): Number of input features.
@@ -239,26 +236,25 @@ class BatchNorm2d(BatchNorm1d):
             momentum (float, optional): The value used for the running_mean and running_var computation.
                 Can be set to None for cumulative moving average, i.e. simple average (default: None).
             track_running_stats (bool, optional): If True, tracks running mean and variance during training.
+
         """
         super().__init__(channels, eps, affine)
         self.momentum = momentum
         self.track_running_stats = track_running_stats
         if track_running_stats:
-            self.register_buffer(
-                "num_batches_tracked", torch.tensor(0, dtype=torch.long)
-            )
-            self.register_buffer("running_mean", torch.zeros(1, channels, 1, 1))
-            self.register_buffer("running_var", torch.ones(1, channels, 1, 1))
+            self.register_buffer('num_batches_tracked', torch.tensor(0, dtype=torch.long))
+            self.register_buffer('running_mean', torch.zeros(1, channels, 1, 1))
+            self.register_buffer('running_var', torch.ones(1, channels, 1, 1))
         self.reduced_dim = [0, 2, 3]
 
     def forward(self, x: Tensor) -> Tensor:
-        """
-        Apply batch normalization to the input tensor.
+        """Apply batch normalization to the input tensor.
 
         Args:
             x (Tensor): Input tensor with shape (batch, channels, height, width).
 
         Returns:
             Tensor: Normalized tensor.
+
         """
         return super().forward(x)

@@ -1,8 +1,7 @@
 # Copyright 2024 Reo Yoneyama (Nagoya University)
 #  MIT License (https://opensource.org/licenses/MIT)
 
-"""
-Profiling script for GAN-based vocoders.
+"""Profiling script for GAN-based vocoders.
 
 This script profiles a GAN-based vocoder model by calculating its MACs (multiply-accumulate operations)
 and counting the number of learnable parameters.
@@ -16,10 +15,9 @@ from torchprofile import profile_macs
 from wavehax.modules import remove_weight_norm
 
 
-@hydra.main(version_base=None, config_path="config", config_name="profile")
+@hydra.main(version_base=None, config_path='config', config_name='profile')
 def main(cfg: DictConfig) -> None:
     """Profile model parameters and MACs."""
-
     # Instantiate model
     model = hydra.utils.instantiate(cfg.generator)
     model.apply(remove_weight_norm)
@@ -42,11 +40,11 @@ def main(cfg: DictConfig) -> None:
         if p.requires_grad:
             params += p.numel()
 
-    print(f"Model class: {model.__class__.__name__}")
-    print(f"Duration: {dur_in_sec} [sec]")
-    print(f"MAC counts: {macs}")
-    print(f"Parameters: {params}")
+    print(f'Model class: {model.__class__.__name__}')
+    print(f'Duration: {dur_in_sec} [sec]')
+    print(f'MAC counts: {macs}')
+    print(f'Parameters: {params}')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

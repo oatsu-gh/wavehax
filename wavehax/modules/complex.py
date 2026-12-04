@@ -1,8 +1,7 @@
 # Copyright 2024 Reo Yoneyama (Nagoya University)
 #  MIT License (https://opensource.org/licenses/MIT)
 
-"""
-Modules for complex neural networks.
+"""Modules for complex neural networks.
 
 This module includes components and utility functions for implementing complex-valued neural networks,
 such as complex convolutions and initialization methods for complex weights.
@@ -21,12 +20,11 @@ from torch import Tensor
 logger = getLogger(__name__)
 
 # Define a class derived from nn.Module
-ModuleType = Type[nn.Module]
+ModuleType = type[nn.Module]
 
 
 def complex_weight_init(weight: Tensor) -> Tensor:
-    """
-    Initialize weights for a complex-valued neural network layer.
+    """Initialize weights for a complex-valued neural network layer.
 
     This function creates a complex-valued weight matrix with orthogonal initialization based on
     singular value decomposition (SVD) as described in the paper "Deep Complex Networks" (Trabelsi et al., 2017).
@@ -39,6 +37,7 @@ def complex_weight_init(weight: Tensor) -> Tensor:
 
     Reference:
         - https://arxiv.org/abs/1705.09792
+
     """
     weight_shape = weight.size()
     nin, nout = weight_shape[:2]
@@ -71,9 +70,8 @@ def complex_weight_init(weight: Tensor) -> Tensor:
 
 def complex_conv(
     real: Tensor, imag: Tensor, fn_real: ModuleType, fn_imag: ModuleType
-) -> Tuple[Tensor, Tensor]:
-    """
-    Perform complex convolution by combining the real and imaginary components.
+) -> tuple[Tensor, Tensor]:
+    """Perform complex convolution by combining the real and imaginary components.
 
     The complex convolution is defined as:
     - real_output = real_weight * real_input - imag_weight * imag_input
@@ -87,6 +85,7 @@ def complex_conv(
 
     Returns:
         Tuple[Tensor, Tensor]: The real and imaginary parts of the output after the complex convolution.
+
     """
     out_real = fn_real(real) - fn_imag(imag)
     out_imag = fn_real(imag) + fn_imag(real)
@@ -94,8 +93,7 @@ def complex_conv(
 
 
 class ComplexConv1d(nn.Module):
-    """
-    A 1D complex convolutional layer module.
+    """A 1D complex convolutional layer module.
 
     This module performs a 1D convolution on complex-valued inputs by applying separate convolutions to
     the real and imaginary parts, followed by a combination to compute the resulting complex-valued output.
@@ -106,15 +104,14 @@ class ComplexConv1d(nn.Module):
         in_channels: int,
         out_channels: int,
         kernel_size: int,
-        stride: Optional[int] = 1,
-        padding: Optional[int] = 0,
-        dilation: Optional[int] = 1,
-        groups: Optional[int] = 1,
-        bias: Optional[bool] = True,
-        padding_mode: Optional[str] = "reflect",
+        stride: int | None = 1,
+        padding: int | None = 0,
+        dilation: int | None = 1,
+        groups: int | None = 1,
+        bias: bool | None = True,
+        padding_mode: str | None = 'reflect',
     ) -> None:
-        """
-        Initialize the ComplexConv1d module.
+        """Initialize the ComplexConv1d module.
 
         Args:
             in_channels (int): Number of input channels.
@@ -126,6 +123,7 @@ class ComplexConv1d(nn.Module):
             groups (int, optional): Number of blocked connections from input to output channels (default: 1).
             bias (bool, optional): If True, adds a learnable bias to the output (default: True).
             padding_mode (str, optional): Padding mode for convolution (default: 'reflect').
+
         """
         super().__init__()
         self.kernel_size = (kernel_size,)
@@ -155,15 +153,12 @@ class ComplexConv1d(nn.Module):
         )
 
         # Initialize the weights using the complex initialization method
-        weight = complex_weight_init(
-            torch.empty_like(self.real_conv.weight, dtype=torch.cfloat)
-        )
+        weight = complex_weight_init(torch.empty_like(self.real_conv.weight, dtype=torch.cfloat))
         self.real_conv.weight.data.copy_(weight.real)
         self.imag_conv.weight.data.copy_(weight.imag)
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Calculate forward propagation.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Calculate forward propagation.
 
         Args:
             real (Tensor): Real part of the input tensor with shape (batch, channels, length).
@@ -171,13 +166,13 @@ class ComplexConv1d(nn.Module):
 
         Returns:
             Tuple[Tensor, Tensor]: Real and imaginary parts of the output tensor.
+
         """
         return complex_conv(real, imag, self.real_conv, self.imag_conv)
 
 
 class ComplexConv2d(nn.Module):
-    """
-    A 2D complex convolutional layer module.
+    """A 2D complex convolutional layer module.
 
     This module performs a 2D convolution on complex-valued inputs by applying separate convolutions to
     the real and imaginary parts, followed by a combination to compute the resulting complex-valued output.
@@ -187,16 +182,15 @@ class ComplexConv2d(nn.Module):
         self,
         in_channels: int,
         out_channels: int,
-        kernel_size: Union[int, Tuple[int, int]],
-        stride: Optional[Union[int, Tuple[int, int]]] = 1,
-        padding: Optional[Union[int, Tuple[int, int]]] = 0,
-        dilation: Optional[Union[int, Tuple[int, int]]] = 1,
-        groups: Optional[int] = 1,
-        bias: Optional[bool] = True,
-        padding_mode: Optional[str] = "reflect",
+        kernel_size: int | tuple[int, int],
+        stride: int | tuple[int, int] | None = 1,
+        padding: int | tuple[int, int] | None = 0,
+        dilation: int | tuple[int, int] | None = 1,
+        groups: int | None = 1,
+        bias: bool | None = True,
+        padding_mode: str | None = 'reflect',
     ) -> None:
-        """
-        Initialize the ComplexConv2d module.
+        """Initialize the ComplexConv2d module.
 
         Args:
             in_channels (int): Number of input channels.
@@ -208,6 +202,7 @@ class ComplexConv2d(nn.Module):
             groups (int, optional): Number of blocked connections from input to output channels (default: 1).
             bias (bool, optional): If True, adds a learnable bias to the output (default: True).
             padding_mode (str, optional): Padding mode for convolution (default: 'reflect').
+
         """
         super().__init__()
         if isinstance(kernel_size, int):
@@ -239,15 +234,12 @@ class ComplexConv2d(nn.Module):
         )
 
         # Initialize the weights using the complex initialization method
-        weight = complex_weight_init(
-            torch.empty_like(self.real_conv.weight, dtype=torch.cfloat)
-        )
+        weight = complex_weight_init(torch.empty_like(self.real_conv.weight, dtype=torch.cfloat))
         self.real_conv.weight.data.copy_(weight.real)
         self.imag_conv.weight.data.copy_(weight.imag)
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Calculate forward propagation.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Calculate forward propagation.
 
         Args:
             real (Tensor): Real part of the input tensor with shape (batch, channels, height, width).
@@ -255,31 +247,30 @@ class ComplexConv2d(nn.Module):
 
         Returns:
             Tuple[Tensor, Tensor]: Real and imaginary parts of the output tensor.
+
         """
         return complex_conv(real, imag, self.real_conv, self.imag_conv)
 
 
 class ComplexActivation(nn.Module):
-    """
-    Applies an activation function to both the real and imaginary parts of a complex tensor.
+    """Applies an activation function to both the real and imaginary parts of a complex tensor.
 
     This class is a wrapper around a given activation function, ensuring that the same non-linearity is
     applied independently to the real and imaginary parts of complex inputs.
     """
 
     def __init__(self, activation: ModuleType) -> None:
-        """
-        Initialize the ComplexActivation module.
+        """Initialize the ComplexActivation module.
 
         Args:
             activation (ModuleType): The activation function to apply to the real and imaginary parts of the complex tensor.
+
         """
         super().__init__()
         self.activation = activation
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Applies the activation function to the real and imaginary parts of the input complex tensor.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Applies the activation function to the real and imaginary parts of the input complex tensor.
 
         Args:
             real (Tensor): The real part of the complex tensor. Can be of any shape.
@@ -287,13 +278,13 @@ class ComplexActivation(nn.Module):
 
         Returns:
             Tuple[Tensor, Tensor]: The real and imaginary parts after applying the activation function.
+
         """
         return self.activation(real), self.activation(imag)
 
 
 class ComplexNormLayer(nn.Module):
-    """
-    A normalization module for complex tensors.
+    """A normalization module for complex tensors.
 
     This module normalizes complex-valued inputs by computing the covariance matrix between the real and imaginary components,
     and applying a transformation to whiten the input using the method from "Deep Complex Networks" (ICLR 2018).
@@ -301,18 +292,19 @@ class ComplexNormLayer(nn.Module):
     References:
         - https://openreview.net/forum?id=H1T2hmZAb
         - https://github.com/ChihebTrabelsi/deep_complex_networks
+
     """
 
     def __init__(
-        self, channels: int, eps: Optional[float] = 1e-6, affine: Optional[bool] = True
+        self, channels: int, eps: float | None = 1e-6, affine: bool | None = True
     ) -> None:
-        """
-        Initialize the ComplexNormLayer module.
+        """Initialize the ComplexNormLayer module.
 
         Args:
             channels (int): Number of channels (features) in the input.
             eps (float, optional): A small constant added to the denominator for numerical stability (default: 1e-6).
             affine (bool, optional): If True, this module has learnable affine parameters (default: True).
+
         """
         super().__init__()
         self.channels = channels
@@ -331,14 +323,13 @@ class ComplexNormLayer(nn.Module):
         real: Tensor,
         imag: Tensor,
         dim: int,
-        mean_r: Optional[Tensor] = None,
-        mean_i: Optional[Tensor] = None,
-        Vrr: Optional[Tensor] = None,
-        Vii: Optional[Tensor] = None,
-        Vri: Optional[Tensor] = None,
-    ) -> Tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
-        """
-        Normalize the real and imaginary parts of a complex tensor.
+        mean_r: Tensor | None = None,
+        mean_i: Tensor | None = None,
+        Vrr: Tensor | None = None,
+        Vii: Tensor | None = None,
+        Vri: Tensor | None = None,
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
+        """Normalize the real and imaginary parts of a complex tensor.
 
         Args:
             real (Tensor): The real part of the complex tensor with shape (batch, channels, ...).
@@ -359,6 +350,7 @@ class ComplexNormLayer(nn.Module):
                 - Variance of real part
                 - Variance of imaginary part
                 - Covariance between real and imaginary parts
+
         """
         # Calculate means along dimensions to be reduced
         if mean_r is None:
@@ -437,8 +429,7 @@ class ComplexNormLayer(nn.Module):
 
 
 class ComplexBatchNorm1d(ComplexNormLayer):
-    """
-    A batch normalization module for 1D complex-valued tensors.
+    """A batch normalization module for 1D complex-valued tensors.
 
     This module applies batch normalization to both real and imaginary parts of complex data
     using a method adapted from Deep Complex Networks (ICLR 2018).
@@ -446,18 +437,18 @@ class ComplexBatchNorm1d(ComplexNormLayer):
     References:
         - https://openreview.net/forum?id=H1T2hmZAb
         - https://github.com/ChihebTrabelsi/deep_complex_networks
+
     """
 
     def __init__(
         self,
         channels: int,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
-        momentum: Optional[float] = 0.1,
-        track_running_stats: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
+        momentum: float | None = 0.1,
+        track_running_stats: bool | None = True,
     ) -> None:
-        """
-        Initialize the ComplexBatchNorm1d module.
+        """Initialize the ComplexBatchNorm1d module.
 
         Args:
             channels (int): Number of input channels.
@@ -466,28 +457,22 @@ class ComplexBatchNorm1d(ComplexNormLayer):
             momentum (float, optional): The value used for the running_mean and running_var computation.
                 Can be set to None for cumulative moving average, i.e. simple average (default: None).
             track_running_stats (bool, optional): If True, tracks running mean and variance during training.
+
         """
         super().__init__(channels, eps, affine)
         self.momentum = momentum
         self.track_running_stats = track_running_stats
         if track_running_stats:
-            self.register_buffer(
-                "num_batches_tracked", torch.tensor(0, dtype=torch.long)
-            )
-            self.register_buffer("running_mean_r", torch.zeros(1, channels, 1))
-            self.register_buffer("running_mean_i", torch.zeros(1, channels, 1))
-            self.register_buffer(
-                "running_cov_rr", torch.zeros(1, channels, 1) + math.sqrt(0.5)
-            )
-            self.register_buffer(
-                "running_cov_ii", torch.zeros(1, channels, 1) + math.sqrt(0.5)
-            )
-            self.register_buffer("running_cov_ri", torch.zeros(1, channels, 1))
+            self.register_buffer('num_batches_tracked', torch.tensor(0, dtype=torch.long))
+            self.register_buffer('running_mean_r', torch.zeros(1, channels, 1))
+            self.register_buffer('running_mean_i', torch.zeros(1, channels, 1))
+            self.register_buffer('running_cov_rr', torch.zeros(1, channels, 1) + math.sqrt(0.5))
+            self.register_buffer('running_cov_ii', torch.zeros(1, channels, 1) + math.sqrt(0.5))
+            self.register_buffer('running_cov_ri', torch.zeros(1, channels, 1))
         self.reduced_dim = [0, 2]
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Apply batch normalization to the input complex-valued tensor.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Apply batch normalization to the input complex-valued tensor.
 
         Args:
             real (Tensor): Real part of the input tensor with shape (batch, channels, length).
@@ -495,6 +480,7 @@ class ComplexBatchNorm1d(ComplexNormLayer):
 
         Returns:
             Tuple[Tensor, Tensor]: Normalized real and imaginary parts of the tensor.
+
         """
         # Get the running statistics if needed
         if (not self.training) and self.track_running_stats:
@@ -562,17 +548,17 @@ class ComplexLayerNorm1d(ComplexNormLayer):
         self,
         channels: int,
         framewise: bool = False,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
     ) -> None:
-        """
-        Initialize the ComplexLayerNorm1d module.
+        """Initialize the ComplexLayerNorm1d module.
 
         Args:
             channels (int): Number of input channels (features).
             framewise (bool, optional): If True, normalization is performed independently for each time frame.
             eps (float, optional): A small constant added to the denominator for numerical stability (default: 1e-6).
             affine (bool, optional): If True, this module has learnable affine parameters (default: True).
+
         """
         super().__init__(channels, eps, affine)
         if framewise:
@@ -580,9 +566,8 @@ class ComplexLayerNorm1d(ComplexNormLayer):
         else:
             self.reduced_dim = [1, 2]
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Apply layer normalization to the input complex tensor.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Apply layer normalization to the input complex tensor.
 
         Args:
             real (Tensor): The real part of the input tensor with shape (batch, channels, length).
@@ -590,14 +575,14 @@ class ComplexLayerNorm1d(ComplexNormLayer):
 
         Returns:
             Tuple[Tensor, Tensor]: The normalized real and imaginary parts of the complex tensor.
+
         """
         real, imag, *_ = self.normalize(real, imag, dim=self.reduced_dim)
         return real, imag
 
 
 class ComplexBatchNorm2d(ComplexBatchNorm1d):
-    """
-    A batch normalization module for 2D complex-valued tensors.
+    """A batch normalization module for 2D complex-valued tensors.
 
     This module applies batch normalization to both real and imaginary parts of complex data
     using a method adapted from Deep Complex Networks (ICLR 2018).
@@ -605,18 +590,18 @@ class ComplexBatchNorm2d(ComplexBatchNorm1d):
     References:
         - https://openreview.net/forum?id=H1T2hmZAb
         - https://github.com/ChihebTrabelsi/deep_complex_networks
+
     """
 
     def __init__(
         self,
         channels: int,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
-        momentum: Optional[float] = 0.1,
-        track_running_stats: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
+        momentum: float | None = 0.1,
+        track_running_stats: bool | None = True,
     ) -> None:
-        """
-        Initialize the ComplexBatchNorm2d module.
+        """Initialize the ComplexBatchNorm2d module.
 
         Args:
             channels (int): Number of input channels.
@@ -625,28 +610,22 @@ class ComplexBatchNorm2d(ComplexBatchNorm1d):
             momentum (float, optional): The value used for the running_mean and running_var computation.
                 Can be set to None for cumulative moving average, i.e. simple average (default: None).
             track_running_stats (bool, optional): If True, tracks running mean and variance during training.
+
         """
         super().__init__(channels, eps, affine)
         self.momentum = momentum
         self.track_running_stats = track_running_stats
         if track_running_stats:
-            self.register_buffer(
-                "num_batches_tracked", torch.tensor(0, dtype=torch.long)
-            )
-            self.register_buffer("running_mean_r", torch.zeros(1, channels, 1, 1))
-            self.register_buffer("running_mean_i", torch.zeros(1, channels, 1, 1))
-            self.register_buffer(
-                "running_cov_rr", torch.zeros(1, channels, 1, 1) + math.sqrt(0.5)
-            )
-            self.register_buffer(
-                "running_cov_ii", torch.zeros(1, channels, 1, 1) + math.sqrt(0.5)
-            )
-            self.register_buffer("running_cov_ri", torch.zeros(1, channels, 1, 1))
+            self.register_buffer('num_batches_tracked', torch.tensor(0, dtype=torch.long))
+            self.register_buffer('running_mean_r', torch.zeros(1, channels, 1, 1))
+            self.register_buffer('running_mean_i', torch.zeros(1, channels, 1, 1))
+            self.register_buffer('running_cov_rr', torch.zeros(1, channels, 1, 1) + math.sqrt(0.5))
+            self.register_buffer('running_cov_ii', torch.zeros(1, channels, 1, 1) + math.sqrt(0.5))
+            self.register_buffer('running_cov_ri', torch.zeros(1, channels, 1, 1))
         self.reduced_dim = [0, 2, 3]
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Apply batch normalization to the input complex-valued tensor.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Apply batch normalization to the input complex-valued tensor.
 
         Args:
             real (Tensor): Real part of the input tensor with shape (batch, channels, height, width).
@@ -654,6 +633,7 @@ class ComplexBatchNorm2d(ComplexBatchNorm1d):
 
         Returns:
             Tuple[Tensor, Tensor]: Normalized real and imaginary parts of the tensor.
+
         """
         return super().forward(real, imag)
 
@@ -665,17 +645,17 @@ class ComplexLayerNorm2d(ComplexNormLayer):
         self,
         channels: int,
         framewise: bool = False,
-        eps: Optional[float] = 1e-6,
-        affine: Optional[bool] = True,
+        eps: float | None = 1e-6,
+        affine: bool | None = True,
     ) -> None:
-        """
-        Initialize the ComplexLayerNorm2d module.
+        """Initialize the ComplexLayerNorm2d module.
 
         Args:
             channels (int): Number of input channels.
             framewise (bool, optional): If True, normalization is performed independently for each time frame.
             eps (float, optional): A small constant added to the denominator for numerical stability (default: 1e-6).
             affine (bool, optional): If True, this module has learnable affine parameters (default: True).
+
         """
         super().__init__(channels, eps, affine)
         if framewise:
@@ -683,9 +663,8 @@ class ComplexLayerNorm2d(ComplexNormLayer):
         else:
             self.reduced_dim = [1, 2, 3]
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Apply layer normalization to the input complex-valued tensor.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Apply layer normalization to the input complex-valued tensor.
 
         Args:
             real (Tensor): Real part of the input tensor with shape (batch, channels, height, width).
@@ -693,6 +672,7 @@ class ComplexLayerNorm2d(ComplexNormLayer):
 
         Returns:
             Tuple[Tensor, Tensor]: Normalized real and imaginary parts of the tensor.
+
         """
         real, imag, *_ = self.normalize(real, imag, dim=self.reduced_dim)
         return real, imag

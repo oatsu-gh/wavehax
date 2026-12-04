@@ -17,8 +17,7 @@ logger = getLogger(__name__)
 
 
 def generate_noise(f0: Tensor, hop_length: int, *args, **kwargs) -> Tensor:
-    """
-    Generate Gaussian noise waveforms of specified duration based on input F0 sequences.
+    """Generate Gaussian noise waveforms of specified duration based on input F0 sequences.
 
     Args:
         f0 (Tensor): F0 sequences with shape (batch, 1, frames).
@@ -26,6 +25,7 @@ def generate_noise(f0: Tensor, hop_length: int, *args, **kwargs) -> Tensor:
 
     Returns:
         Tensor: Generated noise waveform with shape (batch, 1, frames * hop_length).
+
     """
     batch, _, frames = f0.size()
     noise = torch.randn((batch, 1, frames * hop_length), device=f0.device)
@@ -36,13 +36,12 @@ def generate_sine(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: Optional[float] = 0.03,
-    random_init_phase: Optional[bool] = True,
+    noise_amplitude: float | None = 0.03,
+    random_init_phase: bool | None = True,
     *args,
     **kwargs,
 ) -> Tensor:
-    """
-    Generate sine waveforms based on F0 sequences.
+    """Generate sine waveforms based on F0 sequences.
 
     Args:
         f0 (Tensor): F0 sequences with shape (batch, 1, frames).
@@ -53,6 +52,7 @@ def generate_sine(
 
     Returns:
         Tensor: Generated sine waveform with shape (batch, 1, frames * hop_length).
+
     """
     device = f0.device
     f0 = F.interpolate(f0, f0.size(2) * hop_length)
@@ -74,15 +74,14 @@ def generate_sawtooth(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: Optional[float] = 0.03,
-    random_init_phase: Optional[bool] = True,
-    oversampling: Optional[int] = 8,
-    lowpass_filter_width: Optional[int] = 15,
+    noise_amplitude: float | None = 0.03,
+    random_init_phase: bool | None = True,
+    oversampling: int | None = 8,
+    lowpass_filter_width: int | None = 15,
     *args,
     **kwargs,
 ) -> Tensor:
-    """
-    Generate sawtooth waveforms based on F0 sequences.
+    """Generate sawtooth waveforms based on F0 sequences.
 
     Args:
         f0 (Tensor): F0 sequences with shape (batch, 1, frames).
@@ -95,12 +94,11 @@ def generate_sawtooth(
 
     Returns:
         Tensor: Generated sawtooth waveform with shape (batch, 1, frames * hop_length).
+
     """
     batch, _, frames = f0.size()
     device = f0.device
-    noise = noise_amplitude * torch.randn(
-        (batch, 1, frames * hop_length), device=device
-    )
+    noise = noise_amplitude * torch.randn((batch, 1, frames * hop_length), device=device)
 
     if torch.all(f0 == 0.0):
         return noise
@@ -133,15 +131,14 @@ def generate_pcph(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: Optional[float] = 0.01,
-    random_init_phase: Optional[bool] = True,
-    power_factor: Optional[float] = 0.1,
-    max_frequency: Optional[float] = None,
+    noise_amplitude: float | None = 0.01,
+    random_init_phase: bool | None = True,
+    power_factor: float | None = 0.1,
+    max_frequency: float | None = None,
     *args,
     **kwargs,
 ) -> Tensor:
-    """
-    Generate pseudo-constant-power harmonic waveforms based on input F0 sequences.
+    """Generate pseudo-constant-power harmonic waveforms based on input F0 sequences.
     The spectral envelope of harmonics is designed to have flat spectral envelopes.
 
     Args:
@@ -155,12 +152,11 @@ def generate_pcph(
 
     Returns:
         Tensor: Generated harmonic waveform with shape (batch, 1, frames * hop_length).
+
     """
     batch, _, frames = f0.size()
     device = f0.device
-    noise = noise_amplitude * torch.randn(
-        (batch, 1, frames * hop_length), device=device
-    )
+    noise = noise_amplitude * torch.randn((batch, 1, frames * hop_length), device=device)
     if torch.all(f0 == 0.0):
         return noise
 
@@ -202,15 +198,14 @@ def generate_pcph_linear_decay(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: Optional[float] = 0.01,
-    random_init_phase: Optional[bool] = True,
-    power_factor: Optional[float] = 0.1,
-    max_frequency: Optional[float] = None,
+    noise_amplitude: float | None = 0.01,
+    random_init_phase: bool | None = True,
+    power_factor: float | None = 0.1,
+    max_frequency: float | None = None,
     *args,
     **kwargs,
 ) -> Tensor:
-    """
-    Generate pseudo-constant-power harmonic waveforms based on input F0 sequences.
+    """Generate pseudo-constant-power harmonic waveforms based on input F0 sequences.
     The spectral envelope of harmonics is designed to linearly decay in each time frame.
 
     Args:
@@ -224,12 +219,11 @@ def generate_pcph_linear_decay(
 
     Returns:
         Tensor: Generated harmonic waveform with shape (batch, 1, frames * hop_length).
+
     """
     batch, _, frames = f0.size()
     device = f0.device
-    noise = noise_amplitude * torch.randn(
-        (batch, 1, frames * hop_length), device=device
-    )
+    noise = noise_amplitude * torch.randn((batch, 1, frames * hop_length), device=device)
     if torch.all(f0 == 0.0):
         return noise
 
@@ -249,9 +243,7 @@ def generate_pcph_linear_decay(
     # Compute frame and indice level coefficients
     slope = -1.0 / max_frequency
     intercept = 1.0
-    num_harmonics_normalized = (
-        torch.sum(indices_with_mask, dim=1, keepdim=True) / power_factor
-    )
+    num_harmonics_normalized = torch.sum(indices_with_mask, dim=1, keepdim=True) / power_factor
     num_harmonics_squared_normalized = (
         torch.sum(indices_with_mask**2, dim=1, keepdim=True) / power_factor
     )
@@ -264,9 +256,7 @@ def generate_pcph_linear_decay(
             + intercept**2 * n_harmonics / power_factor
         )
     )
-    harmonic_amplitude = (
-        vuv * harmonic_mask * amplitude_factor * (slope * harmonic_f0 + intercept)
-    )
+    harmonic_amplitude = vuv * harmonic_mask * amplitude_factor * (slope * harmonic_f0 + intercept)
     harmonic_amplitude = torch.repeat_interleave(harmonic_amplitude, hop_length, dim=2)
 
     # Generate sinusoids
@@ -284,34 +274,32 @@ def generate_pcph_linear_decay(
 
     return harmonics + noise
 
+
 def generate_pcph_closed_form(
     f0: Tensor,
     hop_length: int,
     sample_rate: int,
-    noise_amplitude: Optional[float] = 0.01,
-    random_init_phase: Optional[bool] = True,
-    power_factor: Optional[float] = 0.1,
-    max_frequency: Optional[float] = None,
-    epsilon: Optional[float] = 1e-6,
-    use_modulo: Optional[bool] = True
+    noise_amplitude: float | None = 0.01,
+    random_init_phase: bool | None = True,
+    power_factor: float | None = 0.1,
+    max_frequency: float | None = None,
+    epsilon: float | None = 1e-6,
+    use_modulo: bool | None = True,
 ) -> torch.Tensor:
-    """
-    An optimized O(1) generator for Pseudo-Constant-Power Harmonic waveforms.
+    """An optimized O(1) generator for Pseudo-Constant-Power Harmonic waveforms.
     Uses the Dirichlet kernel closed-form identity formula for speed and efficiency.
     """
     batch, _, frames = f0.size()
     device = f0.device
 
-# F0 upsampling
+    # F0 upsampling
 
-# optionally you could use pchip_upsampler I've prepared. check modules
-# You'd need to import it and simply:
-#     pchip_f0_upsampler = PchipF0UpsamplerTorch(scale_factor=hop_length)
-#     f0_upsampled = pchip_f0_upsampler(f0)
+    # optionally you could use pchip_upsampler I've prepared. check modules
+    # You'd need to import it and simply:
+    #     pchip_f0_upsampler = PchipF0UpsamplerTorch(scale_factor=hop_length)
+    #     f0_upsampled = pchip_f0_upsampler(f0)
 
-    f0_upsampled = F.interpolate(
-        f0, scale_factor=hop_length, mode='linear', align_corners=False
-    )
+    f0_upsampled = F.interpolate(f0, scale_factor=hop_length, mode='linear', align_corners=False)
 
     # Preparation
     total_length = f0_upsampled.shape[-1]
@@ -328,7 +316,7 @@ def generate_pcph_closed_form(
     if random_init_phase:
         init_phase = torch.rand((batch, 1, 1), device=device)
         # phase_increment[:, :, :1] = phase_increment[:, :, :1] + init_phase # Out of place
-        phase_increment[:, :, :1] += init_phase # In-place
+        phase_increment[:, :, :1] += init_phase  # In-place
 
     # Cumsum
     # Multiplying by 2pi at the end to save ops during the cumsum

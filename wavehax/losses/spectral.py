@@ -18,12 +18,11 @@ class MelSpectralLoss(nn.Module):
         hop_length: int,
         n_fft: int,
         n_mels: int,
-        window: Optional[str] = "hann_window",
-        fmin: Optional[float] = 0,
-        fmax: Optional[float] = None,
+        window: str | None = 'hann_window',
+        fmin: float | None = 0,
+        fmax: float | None = None,
     ) -> None:
-        """
-        Initialize the MelSpectralLoss module.
+        """Initialize the MelSpectralLoss module.
 
         Args:
             sample_rate (int): Sampling frequency of input waveforms.
@@ -33,6 +32,7 @@ class MelSpectralLoss(nn.Module):
             window (str, optional): Name of the window function (default: "hann_window).
             fmin (float, optional): Minimum frequency for mel-filter bank (default: 0).
             fmax (float, optional): Maximum frequency for mel-filter bank (default: None).
+
         """
         super().__init__()
         self.mel_extractor = MelSpectrogram(
@@ -46,8 +46,7 @@ class MelSpectralLoss(nn.Module):
         )
 
     def forward(self, x: Tensor, y: Tensor) -> Tensor:
-        """
-        Calculate the L1 loss between mel-spectrograms of the generated and target waveforms.
+        """Calculate the L1 loss between mel-spectrograms of the generated and target waveforms.
 
         Args:
             x (Tensor): Generated audio waveform with shape (batch, samples) or (batch, 1, samples).
@@ -55,6 +54,7 @@ class MelSpectralLoss(nn.Module):
 
         Returns:
             Tensor: Mel-spectral L1 loss value.
+
         """
         x_log_mel = self.mel_extractor(x)
         y_log_mel = self.mel_extractor(y)

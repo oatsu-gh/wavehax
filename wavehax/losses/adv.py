@@ -1,8 +1,8 @@
-"""
-Adversarial loss modules.
+"""Adversarial loss modules.
 
 References:
     - https://github.com/kan-bayashi/ParallelWaveGAN
+
 """
 
 from typing import List, Optional, Tuple, Union
@@ -18,21 +18,21 @@ class AdversarialLoss(nn.Module):
 
     def __init__(
         self,
-        average_by_discriminators: Optional[bool] = False,
-        loss_type: Optional[str] = "mse",
+        average_by_discriminators: bool | None = False,
+        loss_type: str | None = 'mse',
     ) -> None:
-        """
-        Initialize the AdversarialLoss module.
+        """Initialize the AdversarialLoss module.
 
         Args:
             average_by_discriminators (bool, optional): If True, the loss is averaged over the number of discriminators (default: False).
             loss_type (str, optional): Type of GAN loss to use, either "mse" or "hinge" (default: "mse").
+
         """
         super().__init__()
-        assert loss_type.lower() in ["mse", "hinge"], f"{loss_type} is not supported."
+        assert loss_type.lower() in ['mse', 'hinge'], f'{loss_type} is not supported.'
         self.average_by_discriminators = average_by_discriminators
 
-        if loss_type == "mse":
+        if loss_type == 'mse':
             self.adv_criterion = self._mse_adv_loss
             self.fake_criterion = self._mse_fake_loss
             self.real_criterion = self._mse_real_loss
@@ -42,10 +42,9 @@ class AdversarialLoss(nn.Module):
             self.real_criterion = self._hinge_real_loss
 
     def forward(
-        self, p_fakes: List[Tensor], p_reals: Optional[List[Tensor]] = None
-    ) -> Union[Tensor, Tuple[Tensor, Tensor]]:
-        """
-        Calculate adversarial loss for both generator and discriminator.
+        self, p_fakes: list[Tensor], p_reals: list[Tensor] | None = None
+    ) -> Tensor | tuple[Tensor, Tensor]:
+        """Calculate adversarial loss for both generator and discriminator.
 
         Args:
             p_fakes (List[Tensor]): List of discriminator outputs from the generated data.
@@ -56,6 +55,7 @@ class AdversarialLoss(nn.Module):
             Tensor: Generator adversarial loss.
             If p_reals is provided:
                 Tuple[Tensor, Tensor]: Fake and real discriminator loss values.
+
         """
         # Generator adversarial loss
         if p_reals is None:
@@ -109,19 +109,18 @@ class AdversarialLoss(nn.Module):
 class FeatureMatchingLoss(nn.Module):
     """Module for feature matching loss in GANs, comparing latent features."""
 
-    def __init__(self, average_by_layers: Optional[bool] = False) -> None:
-        """
-        Initialize the FeatureMatchingLoss module.
+    def __init__(self, average_by_layers: bool | None = False) -> None:
+        """Initialize the FeatureMatchingLoss module.
 
         Args:
             average_by_layers (bool, optional): If True, the loss is averaged over the number of layers (default: False).
+
         """
         super().__init__()
         self.average_by_layers = average_by_layers
 
-    def forward(self, fmaps_fake: List[Tensor], fmaps_real: List[Tensor]) -> Tensor:
-        """
-        Calculate feature matching loss.
+    def forward(self, fmaps_fake: list[Tensor], fmaps_real: list[Tensor]) -> Tensor:
+        """Calculate feature matching loss.
 
         Args:
             fmaps_fake (List[Tensor]): List of discriminator's latent features from generated data.
@@ -129,6 +128,7 @@ class FeatureMatchingLoss(nn.Module):
 
         Returns:
             Tensor: The feature matching loss value.
+
         """
         assert len(fmaps_fake) == len(fmaps_real)
 

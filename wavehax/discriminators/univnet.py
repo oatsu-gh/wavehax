@@ -1,8 +1,7 @@
 # Copyright 2024 Reo Yoneyama (Nagoya University)
 #  MIT License (https://opensource.org/licenses/MIT)
 
-"""
-Discriminator modules for GAN-based vocoders.
+"""Discriminator modules for GAN-based vocoders.
 
 This code contains the implementation of HiFi-GAN's multi-period discriminator and UnivNet's multi-resolution spectral discriminator.
 
@@ -10,6 +9,7 @@ References:
     - https://github.com/jik876/hifi-gan
     - https://www.isca-speech.org/archive/interspeech_2021/jang21_interspeech.html
     - https://github.com/kan-bayashi/ParallelWaveGAN
+
 """
 
 import copy
@@ -28,8 +28,7 @@ logger = getLogger(__name__)
 
 
 class PeriodDiscriminator(nn.Module):
-    """
-    HiFiGAN's period discriminator module.
+    """HiFiGAN's period discriminator module.
 
     This discriminator operates over periodic patterns in the waveform by splitting the input into
     chunks based on a given period and applying convolutional layers with different downsampling scales.
@@ -39,14 +38,13 @@ class PeriodDiscriminator(nn.Module):
         self,
         period: int,
         channels: int,
-        kernel_sizes: Tuple[int, int],
-        downsample_scales: List[int],
-        max_downsample_channels: Optional[int] = 1024,
-        use_weight_norm: Optional[bool] = True,
-        use_spectral_norm: Optional[bool] = False,
+        kernel_sizes: tuple[int, int],
+        downsample_scales: list[int],
+        max_downsample_channels: int | None = 1024,
+        use_weight_norm: bool | None = True,
+        use_spectral_norm: bool | None = False,
     ) -> None:
-        """
-        Initialize the PeriodDiscriminator module.
+        """Initialize the PeriodDiscriminator module.
 
         Args:
             period (int): Period to split the waveform for 2D convolution processing.
@@ -56,11 +54,12 @@ class PeriodDiscriminator(nn.Module):
             max_downsample_channels (int, optional): Maximum number of channels after downsampling (default: 1024).
             use_weight_norm (bool, optional): Whether to apply weight normalization to the convolution layers (default: True).
             use_spectral_norm (bool, optional): Whether to apply spectral normalization to the convolution layers (default: False).
+
         """
         super().__init__()
         assert len(kernel_sizes) == 2
-        assert kernel_sizes[0] % 2 == 1, "Kernel size must be odd number."
-        assert kernel_sizes[1] % 2 == 1, "Kernel size must be odd number."
+        assert kernel_sizes[0] % 2 == 1, 'Kernel size must be odd number.'
+        assert kernel_sizes[1] % 2 == 1, 'Kernel size must be odd number.'
 
         self.period = period
         self.convs = nn.ModuleList()
@@ -89,7 +88,7 @@ class PeriodDiscriminator(nn.Module):
         )
 
         if use_weight_norm and use_spectral_norm:
-            raise ValueError("Either use use_weight_norm or use_spectral_norm.")
+            raise ValueError('Either use use_weight_norm or use_spectral_norm.')
 
         # Apply weight norm
         if use_weight_norm:
@@ -99,9 +98,8 @@ class PeriodDiscriminator(nn.Module):
         if use_spectral_norm:
             self.apply(spectral_norm)
 
-    def forward(self, x: Tensor) -> Tuple[Tensor, List[Tensor]]:
-        """
-        Calculate forward propagation.
+    def forward(self, x: Tensor) -> tuple[Tensor, list[Tensor]]:
+        """Calculate forward propagation.
 
         Args:
             x (Tensor): Input waveforms with shape (batch, 1, length).
@@ -109,12 +107,13 @@ class PeriodDiscriminator(nn.Module):
         Returns:
             Tensor: Discriminator output tensor.
             List[Tensor]: List of intermediate feature maps at each layer.
+
         """
         # Reshape the input from 1D to 2D (B, 1, T) -> (B, C, T/P, P)
         b, c, t = x.shape
         if t % self.period != 0:
             n_pad = self.period - (t % self.period)
-            x = F.pad(x, (0, n_pad), "reflect")
+            x = F.pad(x, (0, n_pad), 'reflect')
             t += n_pad
         x = x.view(b, c, t // self.period, self.period)
 
@@ -130,31 +129,29 @@ class PeriodDiscriminator(nn.Module):
 
 
 class MultiPeriodDiscriminator(nn.Module):
-    """
-    HiFi-GAN's multi-period discriminator module.
+    """HiFi-GAN's multi-period discriminator module.
 
     This module contains multiple PeriodDiscriminators, each operating on a different period, to capture
     various periodic patterns in the waveform.
     """
 
-    def __init__(self, periods: List[int], discriminator_params: Dict) -> None:
-        """
-        Initialize the HiFiGANMultiPeriodDiscriminator module.
+    def __init__(self, periods: list[int], discriminator_params: dict) -> None:
+        """Initialize the HiFiGANMultiPeriodDiscriminator module.
 
         Args:
             periods (List[int]): List of periods for each period discriminator.
             discriminator_params (Dict): Common parameters for initializing the period discriminators.
+
         """
         super().__init__()
         self.discriminators = nn.ModuleList()
         for period in periods:
             params = copy.deepcopy(discriminator_params)
-            params["period"] = period
+            params['period'] = period
             self.discriminators += [PeriodDiscriminator(**params)]
 
-    def forward(self, x: Tensor) -> Tuple[List[Tensor], List[Tensor]]:
-        """
-        Calculate forward propagation.
+    def forward(self, x: Tensor) -> tuple[list[Tensor], list[Tensor]]:
+        """Calculate forward propagation.
 
         Args:
             x (Tensor): Input waveforms with shape (batch, 1, length).
@@ -162,6 +159,7 @@ class MultiPeriodDiscriminator(nn.Module):
         Returns:
             List[Tensor]: List of outputs from each period discriminator.
             List[Tensor]: List of feature maps from all discriminators.
+
         """
         outs, fmaps = [], []
         for f in self.discriminators:
@@ -173,8 +171,7 @@ class MultiPeriodDiscriminator(nn.Module):
 
 
 class SpectralDiscriminator(nn.Module):
-    """
-    UnivNet's spectral discriminator module.
+    """UnivNet's spectral discriminator module.
 
     This module extracts features from the input waveform by converting it into the frequency domain via STFT
     and applies convolutional layers for feature extraction.
@@ -187,12 +184,11 @@ class SpectralDiscriminator(nn.Module):
         win_length: int,
         window: str,
         channels: int,
-        kernel_sizes: List[Tuple[int, int]],
-        strides: List[Tuple[int, int]],
-        use_weight_norm: Optional[bool] = True,
+        kernel_sizes: list[tuple[int, int]],
+        strides: list[tuple[int, int]],
+        use_weight_norm: bool | None = True,
     ) -> None:
-        """
-        Initilize the SpectralDiscriminator module.
+        """Initilize the SpectralDiscriminator module.
 
         Args:
             fft_size (int): Number of Fourier transform points for STFT.
@@ -203,12 +199,13 @@ class SpectralDiscriminator(nn.Module):
             kernel_sizes (List[Tuple[int, int]]): List of kernel sizes for each convolutional layer.
             strides (List[Tuple[int, int]]): List of stride values for each convolutional layer.
             use_weight_norm (bool, optional): Whether to apply weight normalization to the convolutional layers (default: True).
+
         """
         super().__init__()
         self.fft_size = fft_size
         self.hop_size = hop_size
         self.win_length = win_length
-        self.register_buffer("window", getattr(torch, window)(win_length))
+        self.register_buffer('window', getattr(torch, window)(win_length))
 
         # Define convolutional layers
         self.input_conv = nn.Sequential(
@@ -234,9 +231,8 @@ class SpectralDiscriminator(nn.Module):
         if use_weight_norm:
             self.apply(weight_norm)
 
-    def forward(self, x: Tensor) -> Tuple[Tensor, List[Tensor]]:
-        """
-        Calculate forward propagation.
+    def forward(self, x: Tensor) -> tuple[Tensor, list[Tensor]]:
+        """Calculate forward propagation.
 
         Args:
             x (Tensor): Input waveforms with shape (batch, 1, length).
@@ -244,6 +240,7 @@ class SpectralDiscriminator(nn.Module):
         Returns:
             Tensor: Discriminator output tensor.
             List[Tensor]: List of intermediate feature maps at each layer.
+
         """
         x = torch.stft(
             x.squeeze(1),
@@ -267,27 +264,26 @@ class SpectralDiscriminator(nn.Module):
 
 
 class MultiResolutionDiscriminator(nn.Module):
-    """
-    UnivNet's multi-resolution spectral discriminator module.
+    """UnivNet's multi-resolution spectral discriminator module.
 
     This module contains multiple spectral discriminators, each analyzing the input waveform at different resolutions.
     """
 
     def __init__(
         self,
-        fft_sizes: List[int],
-        hop_sizes: List[int],
-        win_lengths: List[int],
-        discriminator_params: Dict,
+        fft_sizes: list[int],
+        hop_sizes: list[int],
+        win_lengths: list[int],
+        discriminator_params: dict,
     ) -> None:
-        """
-        Initilize the UnivNetMultiResolutionDiscriminator module.
+        """Initilize the UnivNetMultiResolutionDiscriminator module.
 
         Args:
             fft_sizes (List[int]): List of FFT sizes for each spectral discriminator.
             hop_sizes (List[int]): List of hop sizes for each spectral discriminator.
             win_lengths (List[int]): List of window lengths for each spectral discriminator.
             discriminator_params (Dict): Common parameters for initializing the spectral discriminators.
+
         """
         super().__init__()
         assert len(fft_sizes) == len(hop_sizes) == len(win_lengths)
@@ -305,9 +301,8 @@ class MultiResolutionDiscriminator(nn.Module):
                 )
             ]
 
-    def forward(self, x: Tensor) -> Tuple[List[Tensor], List[Tensor]]:
-        """
-        Calculate forward propagation.
+    def forward(self, x: Tensor) -> tuple[list[Tensor], list[Tensor]]:
+        """Calculate forward propagation.
 
         Args:
             x (Tensor): Input waveforms with shape (batch, 1, length).
@@ -315,6 +310,7 @@ class MultiResolutionDiscriminator(nn.Module):
         Returns:
             List[Tensor]: List of outputs from each period discriminator.
             List[Tensor]: List of feature maps from all discriminators.
+
         """
         outs, fmaps = [], []
         for f in self.discriminators:
@@ -326,8 +322,7 @@ class MultiResolutionDiscriminator(nn.Module):
 
 
 class MultiResolutionMultiPeriodDiscriminator(nn.Module):
-    """
-    UnivNet's combined discriminator module.
+    """UnivNet's combined discriminator module.
 
     This module combines the multi-resolution spectral discriminator and the multi-period discriminator,
     providing a comprehensive analysis of input waveforms by considering both time-domain and frequency-domain features.
@@ -336,16 +331,15 @@ class MultiResolutionMultiPeriodDiscriminator(nn.Module):
     def __init__(
         self,
         # Multi-period discriminator related
-        periods: List[int],
-        period_discriminator_params: Dict,
+        periods: list[int],
+        period_discriminator_params: dict,
         # Multi-resolution discriminator related
-        fft_sizes: List[int],
-        hop_sizes: List[int],
-        win_lengths: List[int],
-        spectral_discriminator_params: Dict,
+        fft_sizes: list[int],
+        hop_sizes: list[int],
+        win_lengths: list[int],
+        spectral_discriminator_params: dict,
     ) -> None:
-        """
-        Initilize the MultiResolutionMultiPeriodDiscriminator module.
+        """Initilize the MultiResolutionMultiPeriodDiscriminator module.
 
         Args:
             periods (List[int]): List of periods for the HiFi-GAN period discriminators.
@@ -355,6 +349,7 @@ class MultiResolutionMultiPeriodDiscriminator(nn.Module):
             win_lengths (List[int]): List of window lengths for the spectral discriminators.
             window (str): Name of the window function.
             spectral_discriminator_params (Dict): Common parameters for initializing the spectral discriminators.
+
         """
         super().__init__()
         self.mpd = MultiPeriodDiscriminator(
@@ -368,16 +363,16 @@ class MultiResolutionMultiPeriodDiscriminator(nn.Module):
             discriminator_params=spectral_discriminator_params,
         )
 
-    def forward(self, x: Tensor) -> Tuple[List[Tensor], List[Tensor]]:
-        """
-        Calculate forward propagation.
+    def forward(self, x: Tensor) -> tuple[list[Tensor], list[Tensor]]:
+        """Calculate forward propagation.
 
-         Args:
+        Args:
             x (Tensor): Input waveforms with shape (batch, 1, length).
 
         Returns:
             List[Tensor]: List of outputs from each discriminator.
             List[Tensor]: List of feature maps from all discriminators.
+
         """
         mpd_outs, mpd_fmaps = self.mpd(x)
         mrd_outs, mrd_fmaps = self.mrd(x)

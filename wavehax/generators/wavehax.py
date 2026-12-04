@@ -25,8 +25,7 @@ from wavehax.modules import (
 
 
 class WavehaxGenerator(nn.Module):
-    """
-    Wavehax generator module.
+    """Wavehax generator module.
 
     This module produces time-domain waveforms through complex spectrogram estimation
     based on the integration of 2D convolution and harmonic prior spectrograms.
@@ -48,8 +47,7 @@ class WavehaxGenerator(nn.Module):
         framewise_norm: bool = False,
         use_logmag_phase: bool = False,
     ) -> None:
-        """
-        Initialize the WavehaxGenerator module.
+        """Initialize the WavehaxGenerator module.
 
         Args:
             in_channels (int): Number of conditioning feature channels.
@@ -65,6 +63,7 @@ class WavehaxGenerator(nn.Module):
             use_layer_norm (bool): If True, layer normalization is used; otherwise,
                 batch normalization is applied (default: True).
             use_logmag_phase (bool): Whether to use log-magnitude and phase for STFT (default: False).
+
         """
         super().__init__()
         self.in_channels = in_channels
@@ -76,7 +75,7 @@ class WavehaxGenerator(nn.Module):
 
         # Prior waveform generator
         self.prior_generator = partial(
-            getattr(wavehax.modules, f"generate_{prior_type}"),
+            getattr(wavehax.modules, f'generate_{prior_type}'),
             hop_length=self.hop_length,
             sample_rate=sample_rate,
         )
@@ -86,12 +85,8 @@ class WavehaxGenerator(nn.Module):
 
         # Input projection layers
         n_bins = n_fft // 2 + 1
-        self.prior_proj = nn.Conv1d(
-            n_bins, n_bins, 7, padding=3, padding_mode="reflect"
-        )
-        self.cond_proj = nn.Conv1d(
-            in_channels, n_bins, 7, padding=3, padding_mode="reflect"
-        )
+        self.prior_proj = nn.Conv1d(n_bins, n_bins, 7, padding=3, padding_mode='reflect')
+        self.cond_proj = nn.Conv1d(in_channels, n_bins, 7, padding=3, padding_mode='reflect')
 
         # Input normalization and projection layers
         self.input_proj = nn.Conv2d(5, channels, 1, bias=False)
@@ -118,11 +113,11 @@ class WavehaxGenerator(nn.Module):
         self.apply(self.init_weights)
 
     def init_weights(self, m) -> None:
-        """
-        Initialize weights of the module.
+        """Initialize weights of the module.
 
         Args:
             m (Any): Module to initialize.
+
         """
         if isinstance(m, (nn.Conv1d, nn.Conv2d)):
             nn.init.trunc_normal_(m.weight, std=0.02)
@@ -130,8 +125,7 @@ class WavehaxGenerator(nn.Module):
                 nn.init.constant_(m.bias, 0.0)
 
     def forward(self, cond: Tensor, f0: Tensor) -> Tensor:
-        """
-        Calculate forward propagation.
+        """Calculate forward propagation.
 
         Args:
             cond (Tensor): Conditioning features with shape (batch, in_channels, frames).
@@ -140,6 +134,7 @@ class WavehaxGenerator(nn.Module):
         Returns:
             Tensor: Generated waveforms with shape (batch, 1, frames * hop_length).
             Tensor: Generated prior waveforms with shape (batch, 1, frames * hop_length).
+
         """
         # Generate prior waveform and compute spectrogram
         with torch.no_grad():
@@ -183,8 +178,7 @@ class WavehaxGenerator(nn.Module):
 
 
 class ComplexWavehaxGenerator(nn.Module):
-    """
-    Complex-valued Wavehax generator module.
+    """Complex-valued Wavehax generator module.
 
     This class examines whether incorporating the algebraic structure of complex numbers enhances performance.
     Although this complex-valued version slightly increases computational cost compared to the standard Wavehax with
@@ -208,8 +202,7 @@ class ComplexWavehaxGenerator(nn.Module):
         framewise_norm: bool = False,
         init_weights: bool = False,
     ) -> None:
-        """
-        Initialize the ComplexWavehaxGenerator module.
+        """Initialize the ComplexWavehaxGenerator module.
 
         Args:
             in_channels (int): Number of conditioning feature channels.
@@ -227,6 +220,7 @@ class ComplexWavehaxGenerator(nn.Module):
                 batch normalization is applied (default: True).
             init_weights (bool): If True, apply the weight initialization of the standard Wavehax,
                 instead of the weight initialization designed for complex-valued weights (default: False).
+
         """
         super().__init__()
         self.in_channels = in_channels
@@ -237,7 +231,7 @@ class ComplexWavehaxGenerator(nn.Module):
 
         # Prior waveform generator
         self.prior_generator = partial(
-            getattr(wavehax.modules, f"generate_{prior_type}"),
+            getattr(wavehax.modules, f'generate_{prior_type}'),
             hop_length=self.hop_length,
             sample_rate=sample_rate,
         )
@@ -247,12 +241,8 @@ class ComplexWavehaxGenerator(nn.Module):
 
         # Input projection layers
         n_bins = n_fft // 2 + 1
-        self.prior_proj = ComplexConv1d(
-            n_bins, n_bins, 7, padding=3, padding_mode="reflect"
-        )
-        self.cond_proj = ComplexConv1d(
-            in_channels, n_bins, 7, padding=3, padding_mode="reflect"
-        )
+        self.prior_proj = ComplexConv1d(n_bins, n_bins, 7, padding=3, padding_mode='reflect')
+        self.cond_proj = ComplexConv1d(in_channels, n_bins, 7, padding=3, padding_mode='reflect')
 
         # Input normalization and projection layers
         self.input_proj = ComplexConv2d(3, channels, 1, bias=False)
@@ -281,11 +271,11 @@ class ComplexWavehaxGenerator(nn.Module):
             self.apply(self.init_weights)
 
     def init_weights(self, m) -> None:
-        """
-        Initialize weights of the module.
+        """Initialize weights of the module.
 
         Args:
             m (Any): Module to initialize.
+
         """
         if isinstance(m, (nn.Conv1d, nn.Conv2d)):
             nn.init.trunc_normal_(m.weight, std=0.02)
@@ -293,8 +283,7 @@ class ComplexWavehaxGenerator(nn.Module):
                 nn.init.constant_(m.bias, 0.0)
 
     def forward(self, cond: Tensor, f0: Tensor) -> Tensor:
-        """
-        Calculate forward propagation.
+        """Calculate forward propagation.
 
         Args:
             cond (Tensor): Conditioning features with shape (batch, in_channels, frames).
@@ -303,6 +292,7 @@ class ComplexWavehaxGenerator(nn.Module):
         Returns:
             Tensor: Generated waveforms with shape (batch, 1, frames * hop_length).
             Tensor: Generated prior waveforms with shape (batch, 1, frames * hop_length).
+
         """
         # Generate prior waveform and compute spectrogram
         with torch.no_grad():
@@ -361,8 +351,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
         drop_prob: float = 0.0,
         framewise_norm: bool = True,
     ) -> None:
-        """
-        Initialize the MultiScaleWavehaxGenerator module.
+        """Initialize the MultiScaleWavehaxGenerator module.
 
         Args:
             in_channels (int): Number of conditioning feature channels.
@@ -378,6 +367,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
             prior_type (str): Type of prior waveforms used (default: "pcph").
             drop_prob (float, optional): Probability of dropping paths for stochastic depth. Default: 0.0.
             framewise_norm (bool, optional): If True, normalization is performed independently for each time frame.
+
         """
         super().__init__()
         assert hop_length % num_splits == 0
@@ -395,7 +385,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
 
         # Prior waveform generator
         self.prior_generator = partial(
-            getattr(wavehax.modules, f"generate_{prior_type}"),
+            getattr(wavehax.modules, f'generate_{prior_type}'),
             hop_length=self.hop_length,
             sample_rate=sample_rate,
         )
@@ -405,7 +395,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
 
         # Input projection layers
         self.cond_proj = nn.Conv1d(
-            in_channels, num_splits * self.n_bins, 7, padding=3, padding_mode="reflect"
+            in_channels, num_splits * self.n_bins, 7, padding=3, padding_mode='reflect'
         )
 
         # Input normalization and projection layers
@@ -439,8 +429,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
                 nn.init.constant_(m.bias, 0.0)
 
     def forward(self, cond: Tensor, f0: Tensor) -> Tensor:
-        """
-        Calculate forward propagation.
+        """Calculate forward propagation.
 
         Args:
             cond (Tensor): Conditioning features with shape (batch, in_channels, frames).
@@ -449,6 +438,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
         Returns:
             Tensor: Generated waveforms with shape (batch, 1, frames * hop_length).
             Tensor: Generated prior waveforms with shape (batch, 1, frames * hop_length).
+
         """
         # Generate prior waveform
         with torch.no_grad():
@@ -466,7 +456,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
 
         # Apply input projection
         cond = self.cond_proj(cond)
-        cond = rearrange(cond, "b (s f) t -> b s f t", s=self.num_splits)
+        cond = rearrange(cond, 'b (s f) t -> b s f t', s=self.num_splits)
 
         # Convert to 2d representation
         x = torch.cat([cond, specs], dim=1)
@@ -483,7 +473,7 @@ class MultiScaleWavehaxGenerator(nn.Module):
 
         # Split into real/imag parts for each sub-signal
         xs = list(x.chunk(2 * self.num_splits, dim=1))
-        ys: List[Tensor] = []
+        ys: list[Tensor] = []
 
         # Apply iSTFT with OLA to each sub-signal’s complex spectrogram
         for real, imag in zip(xs[:-1:2], xs[1::2]):

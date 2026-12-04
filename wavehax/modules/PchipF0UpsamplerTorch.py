@@ -1,11 +1,11 @@
+from typing import Tuple
+
 import numpy as np
 import torch
-from typing import Tuple
 
 
 def round_half_to_even_np32(x: torch.Tensor) -> torch.Tensor:
-    """
-    Emulate np.round(x.astype(np.float32)) on GPU for non-negative x.
+    """Emulate np.round(x.astype(np.float32)) on GPU for non-negative x.
     Operates in float32 domain and returns float32.
     """
     flo = torch.floor(x)
@@ -13,15 +13,14 @@ def round_half_to_even_np32(x: torch.Tensor) -> torch.Tensor:
     lt = frac < 0.5
     gt = frac > 0.5
     half_case = (~lt) & (~gt)
-    flo_even = (torch.remainder(flo, 2) == 0)
+    flo_even = torch.remainder(flo, 2) == 0
     half_rounded = torch.where(flo_even, flo, flo + 1.0)
     return torch.where(lt, flo, torch.where(gt, flo + 1.0, half_rounded))
 
 
 @torch.jit.script
-def _pchip_end_slopes(dx: torch.Tensor, delta: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-    """
-    dx: (B, N-1) or (N-1,)    positive step sizes
+def _pchip_end_slopes(dx: torch.Tensor, delta: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """dx: (B, N-1) or (N-1,)    positive step sizes
     delta: (B, N-1) or (N-1,) slopes between points
     returns endpoint derivatives (d0, dn) shape (B,) or scalars when input 1D.
     SciPy Fritsch-Butland endpoint rules.
@@ -31,39 +30,39 @@ def _pchip_end_slopes(dx: torch.Tensor, delta: torch.Tensor) -> Tuple[torch.Tens
     hm2 = dx[:, -2] if dx.dim() == 2 else dx[-2]
     hm1 = dx[:, -1] if dx.dim() == 2 else dx[-1]
 
-    d0 = ((2.0*h0 + h1) * delta[:, 0] - h0 * delta[:, 1]) / (h0 + h1)
-    dn = ((2.0*hm1 + hm2) * delta[:, -1] - hm1 * delta[:, -2]) / (hm1 + hm2)
+    d0 = ((2.0 * h0 + h1) * delta[:, 0] - h0 * delta[:, 1]) / (h0 + h1)
+    dn = ((2.0 * hm1 + hm2) * delta[:, -1] - hm1 * delta[:, -2]) / (hm1 + hm2)
 
     mask0 = (d0 * delta[:, 0]) <= 0
     d0 = torch.where(mask0, torch.zeros_like(d0), d0)
     mask0b = ((delta[:, 0] * delta[:, 1]) < 0) & (~mask0)
-    d0 = torch.where(mask0b & (d0.abs() > 3*delta[:, 0].abs()), 3*delta[:, 0], d0)
+    d0 = torch.where(mask0b & (d0.abs() > 3 * delta[:, 0].abs()), 3 * delta[:, 0], d0)
 
     maskn = (dn * delta[:, -1]) <= 0
     dn = torch.where(maskn, torch.zeros_like(dn), dn)
     masknb = ((delta[:, -1] * delta[:, -2]) < 0) & (~maskn)
-    dn = torch.where(masknb & (dn.abs() > 3*delta[:, -1].abs()), 3*delta[:, -1], dn)
+    dn = torch.where(masknb & (dn.abs() > 3 * delta[:, -1].abs()), 3 * delta[:, -1], dn)
 
     return d0, dn
 
 
 class PchipF0UpsamplerTorch(torch.nn.Module):
-    """
-    Auto-switching PCHIP upsampler:
+    """Auto-switching PCHIP upsampler:
       - If B == 1 -> uses the single-sample fast path (minimal overhead).
       - If B > 1  -> uses a batched/padded path to improve throughput.
     Matches SciPy PchipInterpolator semantics (voiced-only spline, Fritsch-Butland endpoints,
     NumPy round-half-to-even mapping for unvoiced masking). Uses float64 internally.
     """
+
     def __init__(self, scale_factor: int):
         super().__init__()
         if scale_factor < 1:
-            raise ValueError("scale_factor must be >= 1")
+            raise ValueError('scale_factor must be >= 1')
         self.scale_factor = scale_factor
 
     def forward(self, f0: torch.Tensor) -> torch.Tensor:
         if f0.dim() != 3 or f0.size(1) != 1:
-            raise ValueError(f"Expected (B,1,T), got {tuple(f0.shape)}")
+            raise ValueError(f'Expected (B,1,T), got {tuple(f0.shape)}')
         B, _, T = f0.shape
         if B == 1:
             return self._forward_single(f0)
@@ -71,8 +70,7 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
             return self._forward_batched(f0)
 
     def _forward_single(self, f0: torch.Tensor) -> torch.Tensor:
-        """
-        Fast path for B==1. This mirrors the exact SciPy-matching single-sample version
+        """Fast path for B==1. This mirrors the exact SciPy-matching single-sample version
         you already validated.
         """
         B, _, T = f0.shape
@@ -103,8 +101,8 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
             d_v = torch.zeros_like(y_v)
             hk = dx[1:]
             hkm1 = dx[:-1]
-            w1 = 2.0*hk + hkm1
-            w2 = hk + 2.0*hkm1
+            w1 = 2.0 * hk + hkm1
+            w2 = hk + 2.0 * hkm1
             del_km1, del_k = delta[:-1], delta[1:]
             mono = (del_km1 * del_k) > 0.0
             denom = (w1 / del_km1) + (w2 / del_k)
@@ -130,12 +128,12 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
         t2 = t * t
         t3 = t2 * t
 
-        h00 = 2.0*t3 - 3.0*t2 + 1.0
-        h10 = t3 - 2.0*t2 + t
-        h01 = -2.0*t3 + 3.0*t2
+        h00 = 2.0 * t3 - 3.0 * t2 + 1.0
+        h10 = t3 - 2.0 * t2 + t
+        h01 = -2.0 * t3 + 3.0 * t2
         h11 = t3 - t2
 
-        up_y64 = h00*y0 + h10*h*d0 + h01*y1 + h11*h*d1
+        up_y64 = h00 * y0 + h10 * h * d0 + h01 * y1 + h11 * h * d1
 
         up_y32 = up_y64.to(torch.float32)
         up_y32 = torch.where(up_y32 < 0.0, torch.zeros_like(up_y32), up_y32)
@@ -147,8 +145,7 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
         return up_y32.unsqueeze(0).unsqueeze(0)
 
     def _forward_batched(self, f0: torch.Tensor) -> torch.Tensor:
-        """
-        Batched path for B > 1.
+        """Batched path for B > 1.
         Strategy:
          - pack voiced x,y per batch into padded tensors of shape (B, maxNv)
          - compute derivatives per batch (vectorized where possible)
@@ -172,7 +169,9 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
         if maxNv < 2:
             return out
 
-        x_idx = torch.arange(T, device=device, dtype=torch.float64).unsqueeze(0).expand(B, -1)  # (B,T)
+        x_idx = (
+            torch.arange(T, device=device, dtype=torch.float64).unsqueeze(0).expand(B, -1)
+        )  # (B,T)
         x_packed = torch.zeros((B, maxNv), device=device, dtype=torch.float64)
         y_packed = torch.zeros((B, maxNv), device=device, dtype=torch.float64)
         valid_packed = torch.zeros((B, maxNv), device=device, dtype=torch.bool)
@@ -207,18 +206,18 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
 
                 hk = dx[1:]
                 hkm1 = dx[:-1]
-                w1 = 2.0*hk + hkm1
-                w2 = hk + 2.0*hkm1
+                w1 = 2.0 * hk + hkm1
+                w2 = hk + 2.0 * hkm1
                 del_km1 = delta[:-1]
-                del_k   = delta[1:]
+                del_k = delta[1:]
                 mono = (del_km1 * del_k) > 0.0
                 denom = (w1 / del_km1) + (w2 / del_k)
                 hm = (w1 + w2) / denom
-                d_packed[b, 1:Nv-1] = torch.where(mono, hm, torch.zeros_like(hm))
+                d_packed[b, 1 : Nv - 1] = torch.where(mono, hm, torch.zeros_like(hm))
                 d0, dn = _pchip_end_slopes(dx.unsqueeze(0), delta.unsqueeze(0))
 
                 d_packed[b, 0] = d0
-                d_packed[b, Nv-1] = dn
+                d_packed[b, Nv - 1] = dn
 
         for b in range(B):
             Nv = int(voiced_counts[b].item())
@@ -243,12 +242,12 @@ class PchipF0UpsamplerTorch(torch.nn.Module):
             t2 = t * t
             t3 = t2 * t
 
-            h00 = 2.0*t3 - 3.0*t2 + 1.0
-            h10 = t3 - 2.0*t2 + t
-            h01 = -2.0*t3 + 3.0*t2
+            h00 = 2.0 * t3 - 3.0 * t2 + 1.0
+            h10 = t3 - 2.0 * t2 + t
+            h01 = -2.0 * t3 + 3.0 * t2
             h11 = t3 - t2
 
-            up_y64 = h00*y0 + h10*h*d0 + h01*y1 + h11*h*d1
+            up_y64 = h00 * y0 + h10 * h * d0 + h01 * y1 + h11 * h * d1
             up_y32 = up_y64.to(torch.float32)
             up_y32 = torch.where(up_y32 < 0.0, torch.zeros_like(up_y32), up_y32)
 

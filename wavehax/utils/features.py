@@ -1,11 +1,11 @@
 # Copyright 2024 Reo Yoneyama (Nagoya University)
 #  MIT License (https://opensource.org/licenses/MIT)
 
-"""
-Functions for audio and feature processing.
+"""Functions for audio and feature processing.
 
 References:
     - https://github.com/bigpon/QPPWG
+
 """
 
 from logging import getLogger
@@ -20,11 +20,8 @@ from scipy.interpolate import interp1d
 logger = getLogger(__name__)
 
 
-def normalize_loudness(
-    audio: ndarray, sample_rate: int, target_db: Optional[float] = -24.0
-):
-    """
-    Normalizes the loudness of an input monaural audio signal.
+def normalize_loudness(audio: ndarray, sample_rate: int, target_db: float | None = -24.0):
+    """Normalizes the loudness of an input monaural audio signal.
 
     Args:
         audio (ndarray): Input audio waveform.
@@ -33,6 +30,7 @@ def normalize_loudness(
 
     Returns:
         ndarray: Loudness-normalized audio waveform.
+
     """
     meter = pyln.Meter(sample_rate)
     loudness = meter.integrated_loudness(audio)
@@ -41,14 +39,14 @@ def normalize_loudness(
 
 
 def fill_zeros_with_neighbors(arr: ndarray) -> ndarray:
-    """
-    Replaces zero values in the input array with the nearest non-zero values from neighboring indices.
+    """Replaces zero values in the input array with the nearest non-zero values from neighboring indices.
 
     Args:
         arr (ndarray): Input array.
 
     Returns:
         ndarray: Array with zero values replaced by neighboring non-zero values.
+
     """
     new_arr = arr.copy()
     for i in range(1, len(arr)):
@@ -61,8 +59,7 @@ def fill_zeros_with_neighbors(arr: ndarray) -> ndarray:
 
 
 def convert_to_continuous_f0(f0: ndarray) -> ndarray:
-    """
-    Converts an F0 sequence with intermittent zero values into a continuous F0 array
+    """Converts an F0 sequence with intermittent zero values into a continuous F0 array
     by linearly interpolating over non-zero values.
 
     Args:
@@ -70,6 +67,7 @@ def convert_to_continuous_f0(f0: ndarray) -> ndarray:
 
     Returns:
         ndarray: Continuous F0 array.
+
     """
     if f0.sum() == 0:
         return f0

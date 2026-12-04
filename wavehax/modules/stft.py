@@ -13,10 +13,9 @@ from torch import Tensor
 
 
 def to_log_magnitude_and_phase(
-    real: Tensor, imag: Tensor, clip_value: Optional[float] = 1e-10
-) -> Tuple[Tensor, Tensor]:
-    """
-    Convert real and imaginary components of a complex signal to log-magnitude and phase.
+    real: Tensor, imag: Tensor, clip_value: float | None = 1e-10
+) -> tuple[Tensor, Tensor]:
+    """Convert real and imaginary components of a complex signal to log-magnitude and phase.
 
     Args:
         real (Tensor): Real part of the complex signal.
@@ -25,6 +24,7 @@ def to_log_magnitude_and_phase(
 
     Returns:
         Tuple[Tensor, Tensor]: Log-magnitude and phase of the input complex signal.
+
     """
     magnitude = torch.sqrt(torch.clamp(real**2 + imag**2, min=clip_value))
     log_magnitude = torch.log(magnitude)
@@ -33,10 +33,9 @@ def to_log_magnitude_and_phase(
 
 
 def to_real_imaginary(
-    log_magnitude: Tensor, phase: Tensor, clip_value: Optional[float] = 1e2
-) -> Tuple[Tensor, Tensor]:
-    """
-    Convert log-magnitude and implicit phase wrapping back to real and imaginary components of a complex signal.
+    log_magnitude: Tensor, phase: Tensor, clip_value: float | None = 1e2
+) -> tuple[Tensor, Tensor]:
+    """Convert log-magnitude and implicit phase wrapping back to real and imaginary components of a complex signal.
 
     Args:
         log_magnitude (Tensor): Log-magnitude of the complex signal.
@@ -49,6 +48,7 @@ def to_real_imaginary(
     References:
         - https://arxiv.org/abs/2306.00814
         - https://github.com/gemelo-ai/vocos
+
     """
     magnitude = torch.clip(torch.exp(log_magnitude), max=clip_value)
     real, imag = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
@@ -56,24 +56,22 @@ def to_real_imaginary(
 
 
 class STFT(nn.Module):
-    """
-    Short-Time Fourier Transform (STFT) module.
+    """Short-Time Fourier Transform (STFT) module.
 
     References:
         - https://github.com/gemelo-ai/vocos
         - https://github.com/echocatzh/torch-mfcc
+
     """
 
-    def __init__(
-        self, n_fft: int, hop_length: int, window: Optional[str] = "hann_window"
-    ) -> None:
-        """
-        Initialize the STFT module.
+    def __init__(self, n_fft: int, hop_length: int, window: str | None = 'hann_window') -> None:
+        """Initialize the STFT module.
 
         Args:
             n_fft (int): Number of Fourier transform points (FFT size).
             hop_length (int): Hop length (frameshift) in samples.
             window (str, optional): Name of the window function (default: "hann_window").
+
         """
         super().__init__()
         self.n_fft = n_fft
@@ -82,17 +80,16 @@ class STFT(nn.Module):
 
         # Create the window function and its squared values for normalization
         window = getattr(torch, window)(self.n_fft).reshape(1, n_fft, 1)
-        self.register_buffer("window", window.reshape(1, n_fft, 1))
+        self.register_buffer('window', window.reshape(1, n_fft, 1))
         window_envelope = window.square()
-        self.register_buffer("window_envelope", window_envelope.reshape(1, n_fft, 1))
+        self.register_buffer('window_envelope', window_envelope.reshape(1, n_fft, 1))
 
         # Create the kernel for enframe operation (sliding windows)
         enframe_kernel = torch.eye(self.n_fft).unsqueeze(1)
-        self.register_buffer("enframe_kernel", enframe_kernel)
+        self.register_buffer('enframe_kernel', enframe_kernel)
 
-    def forward(self, x: Tensor, norm: Optional[str] = None) -> Tuple[Tensor, Tensor]:
-        """
-        Perform the forward Short-Time Fourier Transform (STFT) on the input waveform.
+    def forward(self, x: Tensor, norm: str | None = None) -> tuple[Tensor, Tensor]:
+        """Perform the forward Short-Time Fourier Transform (STFT) on the input waveform.
 
         Args:
             x (Tensor): Input waveform with shape (batch, samples) or (batch, 1, samples).
@@ -100,6 +97,7 @@ class STFT(nn.Module):
 
         Returns:
             Tuple[Tensor, Tensor]: Real and imaginary parts of the STFT result.
+
         """
         # Apply zero-padding to the input signal
         pad = self.n_fft - self.hop_length
@@ -117,9 +115,8 @@ class STFT(nn.Module):
 
         return real, imag
 
-    def inverse(self, real: Tensor, imag: Tensor, norm: Optional[str] = None) -> Tensor:
-        """
-        Perform the inverse Short-Time Fourier Transform (iSTFT) to reconstruct the waveform from the complex spectrogram.
+    def inverse(self, real: Tensor, imag: Tensor, norm: str | None = None) -> Tensor:
+        """Perform the inverse Short-Time Fourier Transform (iSTFT) to reconstruct the waveform from the complex spectrogram.
 
         Args:
             real (Tensor): Real part of the complex spectrogram with shape (batch, n_bins, frames).
@@ -128,6 +125,7 @@ class STFT(nn.Module):
 
         Returns:
             Tensor: Reconstructed waveform with shape (batch, 1, samples).
+
         """
         # Validate shape and dimensionality
         assert real.shape == imag.shape and real.ndim == 3
@@ -171,12 +169,11 @@ class MelSpectrogram(nn.Module):
         hop_length: int,
         n_fft: int,
         n_mels: int,
-        window: Optional[str] = "hann_window",
-        fmin: Optional[float] = 0,
-        fmax: Optional[float] = None,
+        window: str | None = 'hann_window',
+        fmin: float | None = 0,
+        fmax: float | None = None,
     ) -> None:
-        """
-        Initialize the MelSpectrogram module.
+        """Initialize the MelSpectrogram module.
 
         Args:
             sample_rate (int): Sampling frequency of input waveforms.
@@ -186,6 +183,7 @@ class MelSpectrogram(nn.Module):
             window (str, optional): Name of the window function (default: "hann_window).
             fmin (float, optional): Minimum frequency for mel-filter bank (default: 0).
             fmax (float, optional): Maximum frequency for mel-filter bank (default: None).
+
         """
         super().__init__()
         self.n_mels = n_mels
@@ -193,16 +191,15 @@ class MelSpectrogram(nn.Module):
         mel_basis = librosa_filters_mel(
             sr=sample_rate, n_fft=n_fft, n_mels=n_mels, fmin=fmin, fmax=fmax
         )  # (n_mels, n_bins)
-        self.register_buffer("mel_basis", torch.from_numpy(mel_basis))
+        self.register_buffer('mel_basis', torch.from_numpy(mel_basis))
 
     def forward(
         self,
         audio: Tensor,
-        log_scale: Optional[bool] = True,
-        eps: Optional[float] = 1e-5,
+        log_scale: bool | None = True,
+        eps: float | None = 1e-5,
     ) -> Tensor:
-        """
-        Compute mel-spectrogram from the input waveforms.
+        """Compute mel-spectrogram from the input waveforms.
 
         Args:
             audio (Tensor): Input waveforms with shape (batch, samples) or (batch, 1, samples).
@@ -211,6 +208,7 @@ class MelSpectrogram(nn.Module):
 
         Returns:
             Tensor: Mel-spectrogram with shape (batch, n_mels, frames).
+
         """
         real, imag = self.stft(audio)
         mel = torch.matmul(self.mel_basis, torch.complex(real, imag).abs())
@@ -219,8 +217,7 @@ class MelSpectrogram(nn.Module):
 
 
 def griffin_lim(spectrogram: Tensor, stft: STFT, n_iter: int) -> Tensor:
-    """
-    Perform the Griffin-Lim algorithm for phase recovery from a magnitude spectrogram.
+    """Perform the Griffin-Lim algorithm for phase recovery from a magnitude spectrogram.
 
     Args:
         spectrogram (Tensor): Input complex spectrogram tensor with shape (batch, bins, frames).
@@ -229,6 +226,7 @@ def griffin_lim(spectrogram: Tensor, stft: STFT, n_iter: int) -> Tensor:
 
     Returns:
         Tensor: Recovered waveform tensor with shape (batch, bins, frames).
+
     """
     magnitude = spectrogram.abs()
     phase = spectrogram.angle()

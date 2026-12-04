@@ -1,13 +1,13 @@
 # Copyright 2024 Reo Yoneyama (Nagoya University)
 #  MIT License (https://opensource.org/licenses/MIT)
 
-"""
-Audio and feature dataset modules.
+"""Audio and feature dataset modules.
 
 These modules provide classes to handle datasets of audio and acoustic features.
 
 References:
     - https://github.com/kan-bayashi/ParallelWaveGAN
+
 """
 
 from logging import getLogger
@@ -40,16 +40,15 @@ class AudioFeatDataset(Dataset):
         hop_length: int,
         audio_list: str,
         feat_list: str,
-        feat_names: List[str],
+        feat_names: list[str],
         use_continuous_f0: bool,
         scaler: StandardScaler,
-        audio_length_threshold: Optional[int] = None,
-        feat_length_threshold: Optional[int] = None,
-        return_filename: Optional[bool] = False,
-        allow_cache: Optional[bool] = False,
+        audio_length_threshold: int | None = None,
+        feat_length_threshold: int | None = None,
+        return_filename: bool | None = False,
+        allow_cache: bool | None = False,
     ) -> None:
-        """
-        Initialize the AudioFeatDataset.
+        """Initialize the AudioFeatDataset.
 
         Args:
             sample_rate (int): Sampling frequency of the audio.
@@ -63,8 +62,8 @@ class AudioFeatDataset(Dataset):
             feat_length_threshold (int, optional): Minimum feature length to include in the dataset (default: None).
             return_filename (bool, optional): Whether to return filenames with the data (default: False).
             allow_cache (bool, optional): Whether to cache loaded data in memory for faster access (default: False).
-        """
 
+        """
         # Load audio and feature files & check filename
         audio_files = read_txt(to_absolute_path(audio_list))
         feat_files = read_txt(to_absolute_path(feat_list))
@@ -73,8 +72,7 @@ class AudioFeatDataset(Dataset):
         # Filter by threshold
         if audio_length_threshold is not None:
             audio_lengths = [
-                read_audio(to_absolute_path(f), sample_rate).shape[0]
-                for f in audio_files
+                read_audio(to_absolute_path(f), sample_rate).shape[0] for f in audio_files
             ]
             idxs = [
                 idx
@@ -83,41 +81,38 @@ class AudioFeatDataset(Dataset):
             ]
             if len(audio_files) != len(idxs):
                 logger.warning(
-                    f"Some files are filtered by audio length threshold "
-                    f"({len(audio_files)} -> {len(idxs)})."
+                    f'Some files are filtered by audio length threshold '
+                    f'({len(audio_files)} -> {len(idxs)}).'
                 )
             audio_files = [audio_files[idx] for idx in idxs]
             feat_files = [feat_files[idx] for idx in idxs]
         if feat_length_threshold is not None:
             f0_lengths = [
-                read_hdf5(to_absolute_path(f), feat_names[0]).shape[0]
-                for f in feat_files
+                read_hdf5(to_absolute_path(f), feat_names[0]).shape[0] for f in feat_files
             ]
             idxs = [
-                idx
-                for idx in range(len(feat_files))
-                if f0_lengths[idx] > feat_length_threshold
+                idx for idx in range(len(feat_files)) if f0_lengths[idx] > feat_length_threshold
             ]
             if len(feat_files) != len(idxs):
                 logger.warning(
-                    f"Some files are filtered by mel length threshold "
-                    f"({len(feat_files)} -> {len(idxs)})."
+                    f'Some files are filtered by mel length threshold '
+                    f'({len(feat_files)} -> {len(idxs)}).'
                 )
             audio_files = [audio_files[idx] for idx in idxs]
             feat_files = [feat_files[idx] for idx in idxs]
 
         # Check the number of files
-        assert len(audio_files) != 0, f"${audio_list} is empty."
-        assert (
-            len(audio_files) == len(feat_files)
-        ), f"Number of audio and features files are different ({len(audio_files)} vs {len(feat_files)})."
+        assert len(audio_files) != 0, f'${audio_list} is empty.'
+        assert len(audio_files) == len(feat_files), (
+            f'Number of audio and features files are different ({len(audio_files)} vs {len(feat_files)}).'
+        )
 
         self.sample_rate = sample_rate
         self.hop_length = hop_length
         self.audio_files = audio_files
         self.feat_files = feat_files
         self.feat_names = feat_names
-        self.f0_type = "cf0" if use_continuous_f0 else "f0"
+        self.f0_type = 'cf0' if use_continuous_f0 else 'f0'
         self.scaler = scaler
         self.return_filename = return_filename
         self.allow_cache = allow_cache
@@ -128,15 +123,15 @@ class AudioFeatDataset(Dataset):
             self.caches = self.manager.list()
             self.caches += [() for _ in range(len(audio_files))]
 
-    def __getitem__(self, idx: int) -> List[Any]:
-        """
-        Get the specified index data.
+    def __getitem__(self, idx: int) -> list[Any]:
+        """Get the specified index data.
 
         Args:
             idx (int): Index of the item.
 
         Returns:
             list: [filename (optional), audio waveform, auxiliary features, F0 sequence]
+
         """
         if self.allow_cache and len(self.caches[idx]) != 0:
             return self.caches[idx]
@@ -166,11 +161,11 @@ class AudioFeatDataset(Dataset):
         return items
 
     def __len__(self) -> int:
-        """
-        Return the number of items in the dataset.
+        """Return the number of items in the dataset.
 
         Returns:
             int: Dataset size.
+
         """
         return len(self.audio_files)
 
@@ -183,14 +178,13 @@ class FeatDataset(Dataset):
         sample_rate: int,
         hop_length: int,
         feat_list: str,
-        feat_names: List[str],
+        feat_names: list[str],
         use_continuous_f0: bool,
         scaler: StandardScaler,
-        f0_factor: Optional[float] = 1.0,
-        return_filename: Optional[bool] = False,
+        f0_factor: float | None = 1.0,
+        return_filename: bool | None = False,
     ) -> None:
-        """
-        Initialize the FeatDataset.
+        """Initialize the FeatDataset.
 
         Args:
             sample_rate (int): Sampling frequency of the audio.
@@ -201,31 +195,32 @@ class FeatDataset(Dataset):
             scaler (StandardScaler): A fitted scaler for feature normalization.
             f0_factor (float, optional): Scaling factor for the F0 values (default: [1.0]).
             return_filename (bool, optional): Whether to return filenames with the data (default: False).
+
         """
         self.sample_rate = sample_rate
         self.hop_length = hop_length
         self.feat_files = read_txt(to_absolute_path(feat_list))
         self.feat_names = feat_names
-        self.f0_type = "cf0" if use_continuous_f0 else "f0"
+        self.f0_type = 'cf0' if use_continuous_f0 else 'f0'
         self.scaler = scaler
         self.f0_factor = f0_factor
         self.return_filename = return_filename
 
-    def __getitem__(self, idx: int) -> List[Any]:
-        """
-        Get the specified index data.
+    def __getitem__(self, idx: int) -> list[Any]:
+        """Get the specified index data.
 
         Args:
             idx (int): Index of the item.
 
         Returns:
             list: [filename (optional), auxiliary features, F0 sequence]
+
         """
         # Get auxiliary features
         feats = []
         for feat_name in self.feat_names:
             feat = read_hdf5(to_absolute_path(self.feat_files[idx]), feat_name)
-            if feat_name in ["f0", "cf0"]:
+            if feat_name in ['f0', 'cf0']:
                 feat *= self.f0_factor
             feat = self.scaler[feat_name].transform(feat)
             feats += [feat]
@@ -243,10 +238,10 @@ class FeatDataset(Dataset):
         return items
 
     def __len__(self) -> int:
-        """
-        Return the number of items in the dataset.
+        """Return the number of items in the dataset.
 
         Returns:
             int: Dataset size.
+
         """
         return len(self.feat_files)

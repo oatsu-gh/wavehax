@@ -25,8 +25,7 @@ logger = getLogger(__name__)
 
 
 class ConvNeXtBlock2d(nn.Module):
-    """
-    A 2D residual block module based on ConvNeXt architecture.
+    """A 2D residual block module based on ConvNeXt architecture.
 
     Reference:
         - https://github.com/facebookresearch/ConvNeXt
@@ -42,8 +41,7 @@ class ConvNeXtBlock2d(nn.Module):
         framewise_norm: bool = True,
         layer_scale_init_value: float = None,
     ) -> None:
-        """
-        Initialize the ConvNeXtBlock2d module.
+        """Initialize the ConvNeXtBlock2d module.
 
         Args:
             channels (int): Number of input and output channels for the block.
@@ -55,12 +53,13 @@ class ConvNeXtBlock2d(nn.Module):
             framewise_norm (bool, optional): If True, normalization is performed independently for each time frame.
             layer_scale_init_value (float, optional): Initial value for the learnable layer scale parameter.
                 If None, no scaling is applied (default: None).
+
         """
         super().__init__()
         if isinstance(kernel_size, int):
             kernel_size = (kernel_size, kernel_size)
-        assert kernel_size[0] % 2 == 1, "Kernel size must be odd number."
-        assert kernel_size[1] % 2 == 1, "Kernel size must be odd number."
+        assert kernel_size[0] % 2 == 1, 'Kernel size must be odd number.'
+        assert kernel_size[1] % 2 == 1, 'Kernel size must be odd number.'
         self.dwconv = nn.Conv2d(
             channels,
             channels,
@@ -68,7 +67,7 @@ class ConvNeXtBlock2d(nn.Module):
             padding=(kernel_size[0] // 2, kernel_size[1] // 2),
             groups=channels,
             bias=False,
-            padding_mode="reflect",
+            padding_mode='reflect',
         )
         if use_layer_norm:
             self.norm = LayerNorm2d(channels, framewise=framewise_norm)
@@ -88,14 +87,14 @@ class ConvNeXtBlock2d(nn.Module):
         self.drop_path = DropPath(drop_prob)
 
     def forward(self, x: Tensor) -> Tensor:
-        """
-        Calculate forward propagation.
+        """Calculate forward propagation.
 
         Args:
             x (Tensor): Input tensor with shape (batch, channels, height, width).
 
         Returns:
             Tensor: Output tensor of the same shape (batch, channels, height, width).
+
         """
         residual = x
         x = self.dwconv(x)
@@ -122,8 +121,7 @@ class ComplexConvNeXtBlock2d(nn.Module):
         framewise_norm: bool = True,
         layer_scale_init_value: float = None,
     ) -> None:
-        """
-        Initialize the ComplexConvNeXtBlock2d module.
+        """Initialize the ComplexConvNeXtBlock2d module.
 
         Args:
             channels (int): Number of input and output channels for the block.
@@ -135,12 +133,13 @@ class ComplexConvNeXtBlock2d(nn.Module):
             framewise_norm (bool, optional): If True, normalization is performed independently for each time frame.
             layer_scale_init_value (float, optional): Initial value for the learnable layer scale parameter.
                 If None, no scaling is applied (default: None).
+
         """
         super().__init__()
         if isinstance(kernel_size, int):
             kernel_size = (kernel_size, kernel_size)
-        assert kernel_size[0] % 2 == 1, "Kernel size must be odd number."
-        assert kernel_size[1] % 2 == 1, "Kernel size must be odd number."
+        assert kernel_size[0] % 2 == 1, 'Kernel size must be odd number.'
+        assert kernel_size[1] % 2 == 1, 'Kernel size must be odd number.'
 
         self.dwconv = ComplexConv2d(
             channels,
@@ -149,7 +148,7 @@ class ComplexConvNeXtBlock2d(nn.Module):
             padding=(kernel_size[0] // 2, kernel_size[1] // 2),
             groups=channels,
             bias=False,
-            padding_mode="reflect",
+            padding_mode='reflect',
         )
         if use_layer_norm:
             self.norm = ComplexLayerNorm2d(channels, framewise=framewise_norm)
@@ -168,9 +167,8 @@ class ComplexConvNeXtBlock2d(nn.Module):
         )
         self.drop_path = DropPath(drop_prob)
 
-    def forward(self, real: Tensor, imag: Tensor) -> Tuple[Tensor, Tensor]:
-        """
-        Calculate forward propagation.
+    def forward(self, real: Tensor, imag: Tensor) -> tuple[Tensor, Tensor]:
+        """Calculate forward propagation.
 
         Args:
             real (Tensor): Input real part tensor with shape (batch, channels, height, width).
@@ -178,6 +176,7 @@ class ComplexConvNeXtBlock2d(nn.Module):
 
         Returns:
             Tuple[Tensor, Tensor]: Complex tensor with shape (batch, channels, height, width).
+
         """
         residual_real, residual_imag = real, imag
         real, imag = self.dwconv(real, imag)
