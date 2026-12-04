@@ -4,7 +4,7 @@ import os
 
 from setuptools import find_packages, setup
 
-from wavehax import __version__  # ty: ignore[missing-module-member]  # resolves to repo dir
+from wavehax import __version__
 
 requirements = {
     'install': [

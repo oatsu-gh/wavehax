@@ -108,7 +108,7 @@ def read_hdf5(hdf5_name: str, hdf5_path: str) -> ndarray:
 
 
 def write_hdf5(
-    hdf5_name: str,
+    hdf5_name: str | os.PathLike[str],
     hdf5_path: str,
     write_data: ndarray,
     is_overwrite: bool | None = True,
@@ -116,7 +116,7 @@ def write_hdf5(
     """Write a dataset to an HDF5 file, optionally overwriting existing datasets.
 
     Args:
-        hdf5_name (str): HDF5 file path.
+        hdf5_name (str | PathLike): HDF5 file path.
         hdf5_path (str): Dataset path within the HDF5 file.
         write_data (ndarray): Data to write into the HDF5 file.
         is_overwrite (bool, optional): Whether to overwrite existing datasets (default: True).
