@@ -141,7 +141,10 @@ def feature_list_create(audio_scp: str, cfg: DictConfig) -> None:
         cfg (DictConfig): Configuration with input and output directory information.
 
     """
-    feature_list_file = audio_scp.replace('scp/', 'list/').replace('.scp', '.list')
+    # Windows の絶対パス (区切り文字 \) でも scp/ → list/ を置換できるよう / に正規化する
+    feature_list_file = (
+        audio_scp.replace(os.sep, '/').replace('scp/', 'list/').replace('.scp', '.list')
+    )
     audio_paths = read_txt(audio_scp)
     with open(feature_list_file, 'w') as f:
         for audio_path in audio_paths:
