@@ -85,6 +85,7 @@ class Trainer:
 
     def run(self) -> None:
         """Execute the training loop."""
+        self._set_optimizer_mode(train=True)
         while True:
             # Train one epoch
             self._train_epoch()
@@ -102,6 +103,7 @@ class Trainer:
             ckpt_path (str): Path to save the checkpoint file.
 
         """
+        self._set_optimizer_mode(train=False)  # save averaged (eval) weights
         state_dict = {
             'optimizer': {
                 'generator': self.optimizer['generator'].state_dict(),
@@ -128,6 +130,21 @@ class Trainer:
         if not os.path.exists(os.path.dirname(ckpt_path)):
             os.makedirs(os.path.dirname(ckpt_path))
         torch.save(state_dict, ckpt_path)
+        self._set_optimizer_mode(train=True)
+
+    def _set_optimizer_mode(self, train: bool) -> None:
+        """Switch schedule-free optimizers (with ``train()`` / ``eval()``) between modes."""
+        for opt in self.optimizer.values():
+            if hasattr(opt, 'train'):
+                opt.train() if train else opt.eval()
+
+    def _optimizer_step(self, key: str, loss: Tensor) -> None:
+        """Call ``step()``, or ``step_func(loss)`` for Polyak step-size optimizers."""
+        opt = self.optimizer[key]
+        if hasattr(opt, 'step_func'):
+            opt.step_func(loss.item())
+        else:
+            opt.step()
 
     def load_checkpoint(self, ckpt_path: str, load_only_params: bool = False) -> None:
         """Load the model state from a checkpoint.
@@ -195,7 +212,7 @@ class Trainer:
                 self.model['generator'].parameters(),
                 self.cfg.train.generator_grad_norm,
             )
-        self.optimizer['generator'].step()
+        self._optimizer_step('generator', gen_loss)
         self.scheduler['generator'].step()
 
         # Discriminator
@@ -218,7 +235,7 @@ class Trainer:
                     self.model['discriminator'].parameters(),
                     self.cfg.train.discriminator_grad_norm,
                 )
-            self.optimizer['discriminator'].step()
+            self._optimizer_step('discriminator', dis_loss)
             self.scheduler['discriminator'].step()
 
         self.total_train_loss['train/lr_g'] += self.scheduler['generator'].get_last_lr()[0]
@@ -301,6 +318,7 @@ class Trainer:
         # Change to evaluation mode
         for key in self.model:
             self.model[key].eval()
+        self._set_optimizer_mode(train=False)
 
         # Calculate losses for each batch
         for eval_steps_per_epoch, batch in enumerate(self.data_loader['valid'], 1):
@@ -331,6 +349,7 @@ class Trainer:
         # Restore training mode
         for key in self.model:
             self.model[key].train()
+        self._set_optimizer_mode(train=True)
 
     @torch.no_grad()
     def _generate_and_save_intermediate_result(self, batch: tuple) -> None:

@@ -35,6 +35,10 @@ fm_loss:
   average_by_layers: false
 
 # Optimizer and scheduler setting
+# Schedule-free optimizers (train()/eval() and step_func are handled by the trainer), e.g.
+#   _target_: schedulefree.RAdamScheduleFree
+#   _target_: nnsvs.optimizers.AdamCScheduleFreePlusPaper  # Polyak step size, lr ~1.0
+# Use a constant scheduler with them: _target_: torch.optim.lr_scheduler.ConstantLR, factor: 1.0
 generator_optimizer:
   _target_: torch.optim.AdamW
   lr: 2.0e-4
