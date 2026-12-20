@@ -183,6 +183,11 @@ class Trainer:
                 state_dict['scheduler']['discriminator']
             )
 
+    def _autocast(self, key: str) -> torch.autocast:
+        """Return the bfloat16 autocast context of a model, enabled by ``train.<key>_bf16`` (opt-in)."""
+        enabled = bool(self.cfg.train.get(f'{key}_bf16', False))
+        return torch.autocast(self.device.type, dtype=torch.bfloat16, enabled=enabled)
+
     def _train_step(self, batch: tuple) -> None:
         """Perform a single training step on a given batch.
 
@@ -191,66 +196,74 @@ class Trainer:
 
         """
         # Parse batch
-        y, cond, f0 = (x.to(self.device) if x is not None else x for x in batch)
+        y, cond, f0 = (x.to(self.device, non_blocking=True) if x is not None else x for x in batch)
+        generator, discriminator = self.model['generator'], self.model['discriminator']
+        train_discriminator = self.steps > self.cfg.train.discriminator_train_start_steps
 
         # Perform forward propagation
-        y_, _ = self.model['generator'](cond, f0)
+        with self._autocast('generator'):
+            y_, _ = generator(cond, f0)
 
         # Calculate mel spectral loss
         mel_loss = self.criterion['mel'](y_, y)
         gen_loss = self.cfg.train.lambda_mel * mel_loss
-        self.total_train_loss['train/mel_loss'] += mel_loss.item()
+        losses = {'train/mel_loss': mel_loss}
 
         # Calculate discriminator related losses
-        if self.steps > self.cfg.train.discriminator_train_start_steps:
-            # Calculate feature matching loss
-            p_fake, fmaps_fake = self.model['discriminator'](y_)
-            with torch.no_grad():
-                p_real, fmaps_real = self.model['discriminator'](y)
-            fm_loss = self.criterion['fm'](fmaps_fake, fmaps_real)
+        if train_discriminator:
+            # NOTE: each discriminator output is computed once and reused for the discriminator
+            # update below (its parameters are not changed by the generator update)
+            with self._autocast('discriminator'):
+                p_fake, fmaps_fake = discriminator(y_)
+                p_real, fmaps_real = discriminator(y)
+                # Calculate feature matching loss (real feature maps are detached in the criterion)
+                fm_loss = self.criterion['fm'](fmaps_fake, fmaps_real)
+            p_fake, p_real = [p.float() for p in p_fake], [p.float() for p in p_real]
             gen_loss += self.cfg.train.lambda_fm * fm_loss
-            self.total_train_loss['train/fm_loss'] += fm_loss.item()
+            losses['train/fm_loss'] = fm_loss
 
             # Calculate adversarial loss
             adv_loss = self.criterion['adv'](p_fake)
             gen_loss += self.cfg.train.lambda_adv * adv_loss
-            self.total_train_loss['train/adv_loss'] += adv_loss.item()
+            losses['train/adv_loss'] = adv_loss
 
-        self.total_train_loss['train/generator_loss'] += gen_loss.item()
+        losses['train/generator_loss'] = gen_loss
 
-        # Update generator
+        # Update generator (gradients are computed only for the generator parameters)
         self.optimizer['generator'].zero_grad()
-        gen_loss.backward(retain_graph=True)
+        gen_loss.backward(inputs=list(generator.parameters()), retain_graph=train_discriminator)
         if self.cfg.train.generator_grad_norm > 0:
             torch.nn.utils.clip_grad_norm_(
-                self.model['generator'].parameters(),
+                generator.parameters(),
                 self.cfg.train.generator_grad_norm,
             )
         self._optimizer_step('generator', gen_loss)
         self.scheduler['generator'].step()
 
         # Discriminator
-        if self.steps > self.cfg.train.discriminator_train_start_steps:
+        if train_discriminator:
             # Calculate discriminator loss
-            p_fake, _ = self.model['discriminator'](y_.detach())
-            p_real, _ = self.model['discriminator'](y)
             # NOTE: the first argument must to be the fake samples
             fake_loss, real_loss = self.criterion['adv'](p_fake, p_real)
             dis_loss = fake_loss + real_loss
-            self.total_train_loss['train/fake_loss'] += fake_loss.item()
-            self.total_train_loss['train/real_loss'] += real_loss.item()
-            self.total_train_loss['train/discriminator_loss'] += dis_loss.item()
+            losses['train/fake_loss'] = fake_loss
+            losses['train/real_loss'] = real_loss
+            losses['train/discriminator_loss'] = dis_loss
 
-            # Update discriminator
+            # Update discriminator (no backpropagation into the generator)
             self.optimizer['discriminator'].zero_grad()
-            dis_loss.backward()
+            dis_loss.backward(inputs=list(discriminator.parameters()))
             if self.cfg.train.discriminator_grad_norm > 0:
                 torch.nn.utils.clip_grad_norm_(
-                    self.model['discriminator'].parameters(),
+                    discriminator.parameters(),
                     self.cfg.train.discriminator_grad_norm,
                 )
             self._optimizer_step('discriminator', dis_loss)
             self.scheduler['discriminator'].step()
+
+        # Accumulate losses on the device to avoid a host sync every step
+        for key, value in losses.items():
+            self.total_train_loss[key] += value.detach()
 
         self.total_train_loss['train/lr_g'] += self.scheduler['generator'].get_last_lr()[0]
         self.total_train_loss['train/lr_d'] += self.scheduler['discriminator'].get_last_lr()[0]
@@ -520,7 +533,9 @@ class Trainer:
         """Check if it's time to log training metrics."""
         if self.steps % self.cfg.train.log_interval_steps == 0:
             for key in self.total_train_loss:
-                self.total_train_loss[key] /= self.cfg.train.log_interval_steps
+                self.total_train_loss[key] = (
+                    float(self.total_train_loss[key]) / self.cfg.train.log_interval_steps
+                )
                 logger.info(f'(Steps: {self.steps}) {key} = {self.total_train_loss[key]:.4f}.')
             self._write_to_tensorboard(self.total_train_loss)
 
@@ -647,6 +662,18 @@ def main(cfg: DictConfig) -> None:
             f'{num_trainable_params(model[name]) / 1e6:.3f} million'
         )
 
+    # Optionally compile the models with TorchInductor (opt-in; parameter names are kept).
+    # `compile` is a bool (all models) or a list of model names, e.g. [generator]
+    compile_models = cfg.train.get('compile', False)
+    if compile_models:
+        # The generator backward retains the graph (reused by the discriminator update)
+        from torch._functorch import config as functorch_config
+
+        functorch_config.donated_buffer = False  # ty: ignore[invalid-assignment]
+    for key, m in model.items():
+        if compile_models is True or (compile_models and key in compile_models):
+            m.compile()
+
     # Handle distributed training if enabled
     if cfg.train.distributed_training:
         model['generator'] = torch.nn.DataParallel(model['generator'])
@@ -733,6 +760,7 @@ def main(cfg: DictConfig) -> None:
             num_workers=cfg.data.num_workers,
             sampler=train_sampler,
             pin_memory=cfg.data.pin_memory,
+            persistent_workers=cfg.data.num_workers > 0,
         ),
         'valid': DataLoader(
             dataset=dataset['valid'],
@@ -742,6 +770,7 @@ def main(cfg: DictConfig) -> None:
             num_workers=cfg.data.num_workers,
             sampler=valid_sampler,
             pin_memory=cfg.data.pin_memory,
+            persistent_workers=cfg.data.num_workers > 0,
         ),
     }
 

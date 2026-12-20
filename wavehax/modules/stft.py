@@ -86,9 +86,10 @@ class STFT(nn.Module):
         window_envelope = window.square()
         self.register_buffer('window_envelope', window_envelope.reshape(1, n_fft, 1))
 
-        # Create the kernel for enframe operation (sliding windows)
+        # Identity kernel of the former conv-based enframe; kept only for checkpoint compatibility
         enframe_kernel = torch.eye(self.n_fft).unsqueeze(1)
         self.register_buffer('enframe_kernel', enframe_kernel)
+        self._envelope_cache: dict[tuple, Tensor] = {}
 
     def forward(self, x: Tensor, norm: str | None = None) -> tuple[Tensor, Tensor]:
         """Perform the forward Short-Time Fourier Transform (STFT) on the input waveform.
@@ -106,13 +107,13 @@ class STFT(nn.Module):
         pad_left = pad // 2
         x = F.pad(x, (pad_left, pad - pad_left))
 
-        # Enframe the padded waveform (sliding windows)
-        x = x.unsqueeze(1) if x.dim() == 2 else x
-        x = F.conv1d(x, self.enframe_kernel, stride=self.hop_length)
+        # Enframe the padded waveform (sliding windows): (batch, frames, n_fft)
+        x = x.squeeze(1) if x.dim() == 3 else x
+        x = x.unfold(-1, self.n_fft, self.hop_length)
 
         # Perform the forward real-valued DFT on each frame
-        x = x * self.window
-        x_stft = torch.fft.rfft(x, dim=1, norm=norm)
+        x = x * self.window.view(-1)
+        x_stft = torch.fft.rfft(x, dim=-1, norm=norm).transpose(1, 2)
         real, imag = x_stft.real, x_stft.imag
 
         return real, imag
@@ -139,27 +140,46 @@ class STFT(nn.Module):
         samples = frames * self.hop_length
 
         # Inverse RDFT and apply windowing, followed by overlap-add
-        x = torch.fft.irfft(torch.complex(real, imag), dim=1, norm=norm)
+        # (reduced precision inputs, e.g. under bfloat16 autocast, are computed in float32)
+        dtype = torch.promote_types(real.dtype, torch.float32)
+        x = torch.fft.irfft(torch.complex(real.to(dtype), imag.to(dtype)), dim=1, norm=norm)
         x = x * self.window
-        x = F.conv_transpose1d(x, self.enframe_kernel, stride=self.hop_length)
-
-        # Compute window envelope for normalization
-        window_envelope = F.conv_transpose1d(
-            self.window_envelope.repeat(1, 1, frames),
-            self.enframe_kernel,
-            stride=self.hop_length,
-        )
+        x = self._overlap_add(x)
 
         # Remove padding
         pad = (self.n_fft - self.hop_length) // 2
         x = x[..., pad : samples + pad]
-        window_envelope = window_envelope[..., pad : samples + pad]
 
         # Normalize the output by the window envelope
-        assert (window_envelope > 1e-11).all()
-        x = x / window_envelope
+        x = x / self._window_envelope(frames, pad, samples)
 
         return x
+
+    def _overlap_add(self, x: Tensor) -> Tensor:
+        """Overlap-add frames (batch, n_fft, frames) into a waveform (batch, 1, samples)."""
+        length = (x.size(-1) - 1) * self.hop_length + self.n_fft
+        x = F.fold(x, (1, length), kernel_size=(1, self.n_fft), stride=(1, self.hop_length))
+        return x.squeeze(2)
+
+    def _window_envelope(self, frames: int, pad: int, samples: int) -> Tensor:
+        """Return the (cached) overlap-added squared window used to normalize the iSTFT output."""
+        window_envelope = self.window_envelope
+        if torch.compiler.is_compiling():
+            return self._overlap_add(window_envelope.repeat(1, 1, frames))[
+                ..., pad : samples + pad
+            ]
+        key = (
+            frames,
+            window_envelope.device,
+            window_envelope.dtype,
+            torch.is_inference_mode_enabled(),
+        )
+        if key not in self._envelope_cache:
+            env = self._overlap_add(window_envelope.repeat(1, 1, frames))
+            env = env[..., pad : samples + pad]
+            assert (env > 1e-11).all()
+            self._envelope_cache = {key: env}  # keep only the latest length
+        return self._envelope_cache[key]
 
 
 class MelSpectrogram(nn.Module):
