@@ -111,8 +111,9 @@ class AudioFeatDataset(Dataset):
 
         self.sample_rate = sample_rate
         self.hop_length = hop_length
-        self.audio_files = audio_files
-        self.feat_files = feat_files
+        # Resolve now: spawned workers don't have hydra's original cwd
+        self.audio_files = [to_absolute_path(f) for f in audio_files]
+        self.feat_files = [to_absolute_path(f) for f in feat_files]
         self.feat_names = feat_names
         self.f0_type = 'cf0' if use_continuous_f0 else 'f0'
         self.scaler = scaler
@@ -121,8 +122,8 @@ class AudioFeatDataset(Dataset):
 
         if allow_cache:
             # NOTE(kan-bayashi): Manager is need to share memory in dataloader with num_workers > 0
-            self.manager = Manager()
-            self.caches = self.manager.list()
+            # Keep only the proxy: a Manager itself can't be pickled (spawn / forkserver workers)
+            self.caches = Manager().list()
             self.caches += [() for _ in range(len(audio_files))]
 
     def __getitem__(self, index: int) -> list[Any]:
