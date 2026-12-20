@@ -140,7 +140,9 @@ class STFT(nn.Module):
         samples = frames * self.hop_length
 
         # Inverse RDFT and apply windowing, followed by overlap-add
-        x = torch.fft.irfft(torch.complex(real, imag), dim=1, norm=norm)
+        # (reduced precision inputs, e.g. under bfloat16 autocast, are computed in float32)
+        dtype = torch.promote_types(real.dtype, torch.float32)
+        x = torch.fft.irfft(torch.complex(real.to(dtype), imag.to(dtype)), dim=1, norm=norm)
         x = x * self.window
         x = self._overlap_add(x)
 

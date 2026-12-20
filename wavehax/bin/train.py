@@ -169,6 +169,11 @@ class Trainer:
                 state_dict['scheduler']['discriminator']
             )
 
+    def _autocast(self, key: str) -> torch.autocast:
+        """Return the bfloat16 autocast context of a model, enabled by ``train.<key>_bf16`` (opt-in)."""
+        enabled = bool(self.cfg.train.get(f'{key}_bf16', False))
+        return torch.autocast(self.device.type, dtype=torch.bfloat16, enabled=enabled)
+
     def _train_step(self, batch: tuple) -> None:
         """Perform a single training step on a given batch.
 
@@ -182,7 +187,8 @@ class Trainer:
         train_discriminator = self.steps > self.cfg.train.discriminator_train_start_steps
 
         # Perform forward propagation
-        y_, _ = generator(cond, f0)
+        with self._autocast('generator'):
+            y_, _ = generator(cond, f0)
 
         # Calculate mel spectral loss
         mel_loss = self.criterion['mel'](y_, y)
@@ -193,11 +199,12 @@ class Trainer:
         if train_discriminator:
             # NOTE: each discriminator output is computed once and reused for the discriminator
             # update below (its parameters are not changed by the generator update)
-            p_fake, fmaps_fake = discriminator(y_)
-            p_real, fmaps_real = discriminator(y)
-
-            # Calculate feature matching loss (real feature maps are detached in the criterion)
-            fm_loss = self.criterion['fm'](fmaps_fake, fmaps_real)
+            with self._autocast('discriminator'):
+                p_fake, fmaps_fake = discriminator(y_)
+                p_real, fmaps_real = discriminator(y)
+                # Calculate feature matching loss (real feature maps are detached in the criterion)
+                fm_loss = self.criterion['fm'](fmaps_fake, fmaps_real)
+            p_fake, p_real = [p.float() for p in p_fake], [p.float() for p in p_real]
             gen_loss += self.cfg.train.lambda_fm * fm_loss
             losses['train/fm_loss'] = fm_loss
 
@@ -635,9 +642,16 @@ def main(cfg: DictConfig) -> None:
         'discriminator': instantiate(cfg.discriminator).to(device),
     }
 
-    # Optionally compile the models with TorchInductor (opt-in; parameter names are kept)
-    if cfg.train.get('compile', False):
-        for m in model.values():
+    # Optionally compile the models with TorchInductor (opt-in; parameter names are kept).
+    # `compile` is a bool (all models) or a list of model names, e.g. [generator]
+    compile_models = cfg.train.get('compile', False)
+    if compile_models:
+        # The generator backward retains the graph (reused by the discriminator update)
+        from torch._functorch import config as functorch_config
+
+        functorch_config.donated_buffer = False  # ty: ignore[invalid-assignment]
+    for key, m in model.items():
+        if compile_models is True or (compile_models and key in compile_models):
             m.compile()
 
     # Handle distributed training if enabled
