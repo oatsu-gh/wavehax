@@ -5,6 +5,7 @@
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torch import Tensor
 
 
@@ -223,6 +224,15 @@ class LayerNorm2d(NormLayer):
             Tensor: Normalized tensor.
 
         """
+        if self.reduced_dim == [1, 2, 3]:
+            # Single fused kernel; equivalent to normalize() over (channels, height, width)
+            return F.group_norm(
+                x,
+                1,
+                self.gamma if self.affine else None,
+                self.beta if self.affine else None,
+                self.eps,
+            )
         x, *_ = self.normalize(x, dim=self.reduced_dim)
         return x
 
