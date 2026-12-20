@@ -40,6 +40,20 @@ matplotlib.use('Agg')
 logger = getLogger(__name__)
 
 
+def num_trainable_params(model: torch.nn.Module) -> int:
+    """Count the number of trainable parameters in a model.
+
+    Args:
+        model (torch.nn.Module): Model to count parameters of.
+
+    Returns:
+        int: Number of trainable parameters.
+
+    """
+    parameters = filter(lambda p: p.requires_grad, model.parameters())
+    return sum([np.prod(p.size()) for p in parameters])
+
+
 class Trainer:
     """Customized trainer module for GAN-based vocoder training."""
 
@@ -626,6 +640,12 @@ def main(cfg: DictConfig) -> None:
         'generator': instantiate(cfg.generator).to(device),
         'discriminator': instantiate(cfg.discriminator).to(device),
     }
+
+    for name in model:
+        logger.info(
+            f'[{name}] Number of trainable params: '
+            f'{num_trainable_params(model[name]) / 1e6:.3f} million'
+        )
 
     # Handle distributed training if enabled
     if cfg.train.distributed_training:

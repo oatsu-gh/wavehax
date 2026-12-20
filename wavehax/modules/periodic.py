@@ -9,7 +9,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import Tensor
-from torchaudio.functional import resample
+
+# NOTE(local patch 2026-07-20): torchaudio import made lazy (moved into generate_sawtooth).
+# torchaudio's native libtorchaudio.pyd fails to load on this Windows env, and `resample` is
+# only needed by the (unused) sawtooth prior; our pipeline uses prior_type=pcph_closed_form.
 
 # A logger for this file
 logger = getLogger(__name__)
@@ -121,6 +124,8 @@ def generate_sawtooth(
     saw = vuv * saw
 
     if oversampling > 1:
+        from torchaudio.functional import resample  # lazy: only the saw prior needs torchaudio
+
         saw = resample(
             saw,
             orig_freq=sample_rate * oversampling,
