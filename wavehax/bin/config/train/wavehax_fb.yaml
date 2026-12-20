@@ -7,7 +7,9 @@ log_interval_steps: 2000 # Interval steps to record the training log.
 distributed_training: false # Whether to apply ditributed training.
 resume: # Epoch to resume training.
 load_only_params: false # Whether to load only model parameters.
-compile: false # Whether to compile the models with torch.compile (faster, opt-in).
+compile: false # Whether to compile the models with torch.compile (opt-in; bool or model names, e.g. [generator]).
+generator_bf16: false # Whether to run the generator under bfloat16 autocast (faster, opt-in).
+discriminator_bf16: false # Whether to run the discriminator under bfloat16 autocast (faster, opt-in).
 
 # Loss balancing coefficients.
 lambda_mel: 45.0
