@@ -42,6 +42,7 @@ entry_points = {
         'wavehax-profile=wavehax.bin.profile:main',
         'wavehax-train=wavehax.bin.train:main',
         'wavehax-decode=wavehax.bin.decode:main',
+        'wavehax-export-onnx=wavehax.bin.export_onnx:main',
     ]
 }
 
@@ -66,5 +67,6 @@ setup(
     packages=find_packages(),
     install_requires=install_requires,
     setup_requires=setup_requires,
+    extras_require={'onnx': ['onnx', 'onnxscript']},
     entry_points=entry_points,
 )
