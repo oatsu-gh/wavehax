@@ -64,6 +64,9 @@ To generate speech waveforms using the trained model:
 ```bash
 # Perform inference using the trained model. You can adjust hyperparameters in wavehax/bin/config/decode.yaml.
 $ wavehax-decode generator=wavehax data=jvs out_dir=exp/wavehax ckpt_steps=500000
+
+# Export the generator to ONNX (needs onnx and onnxscript). The prior waveform is an input of the model: see wavehax/bin/export_onnx.py.
+$ wavehax-export-onnx exp/wavehax/checkpoints/checkpoint-500000steps.pkl wavehax.onnx
 ```
 
 ### Monitoring training progress
